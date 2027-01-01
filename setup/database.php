@@ -1,13 +1,13 @@
 <?php
 
-// Read the local password from stdin so it never appears in command history.
+// Use local XAMPP defaults only for the initial installation.
 chdir(dirname(__DIR__));
 if (is_file('.env')) {
     throw new RuntimeException('Existing .env left untouched.');
 }
-$user = trim($argv[1] ?? 'root');
-$port = (int) ($argv[2] ?? 3306);
-$password = rtrim(fgets(STDIN) ?: '', "\r\n");
+$user = trim(getenv('PHARMACY_DB_USER') ?: 'root');
+$port = (int) (getenv('PHARMACY_DB_PORT') ?: 3306);
+$password = (string) getenv('PHARMACY_DB_PASSWORD');
 if (! preg_match('/^[a-zA-Z0-9_.-]+$/D', $user) || $port < 1 || $port > 65535) {
     throw new RuntimeException('Check your MySQL username and port.');
 }

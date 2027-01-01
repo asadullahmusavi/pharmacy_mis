@@ -1,3 +1,4 @@
+param([switch]$Demo)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 function Invoke-PharmacyCommand {
@@ -34,21 +35,7 @@ if (Get-Command composer -CommandType Application -ErrorAction SilentlyContinue)
     Invoke-PharmacyCommand php (@($phar) + $install)
 }
 if (!(Test-Path .env)) {
-    $dbUser = Read-Host 'MySQL username (Enter for root)'
-    if (!$dbUser) { $dbUser = 'root' }
-    $dbPort = Read-Host 'MySQL port (Enter for 3306)'
-    if (!$dbPort) { $dbPort = '3306' }
-    $secret = Read-Host 'MySQL password (Enter if blank)' -AsSecureString
-    $credential = New-Object System.Management.Automation.PSCredential($dbUser,$secret)
-    $previousEncoding = $OutputEncoding
-    try {
-        $OutputEncoding = New-Object System.Text.UTF8Encoding($false)
-        $credential.GetNetworkCredential().Password | php setup/database.php $dbUser $dbPort
-        if ($LASTEXITCODE -ne 0) { throw 'Database setup failed. Check MySQL and run again.' }
-    } finally {
-        $OutputEncoding = $previousEncoding
-        Remove-Variable secret,credential
-    }
+    Invoke-PharmacyCommand php @('setup/database.php')
 }
 Invoke-PharmacyCommand php @('artisan','config:clear')
 $key = php setup/status.php
@@ -58,9 +45,9 @@ Invoke-PharmacyCommand php @('artisan','migrate','--force')
 $manager = php setup/status.php --manager
 if ($LASTEXITCODE -ne 0) { throw 'Cannot check accounts.' }
 if ($manager -eq 'missing') {
-    Invoke-PharmacyCommand php @('artisan','staff:add','manager')
-    if ((Read-Host 'Load fictional Afghan demo inventory and sales? Type DEMO to add them, or press Enter for a clean start') -ceq 'DEMO') {
-        Invoke-PharmacyCommand php @('artisan','db:seed')
+    Invoke-PharmacyCommand php @('setup/status.php','--create-manager')
+    if ($Demo) {
+        Invoke-PharmacyCommand php @('artisan','db:seed','--no-interaction')
     }
 }
 Invoke-PharmacyCommand php @('artisan','view:clear')

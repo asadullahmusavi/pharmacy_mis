@@ -12,7 +12,9 @@ From PowerShell run the following on first use.
     cd D:\pharmacy_mis
     powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-Pharmacy.ps1
 
-Enter local MySQL details and create the first manager. Credentials stay local. Type DEMO only for a disposable training installation. This inserts fictional suppliers, products, prices, batches and sales. Skip it for an empty register. Open http://127.0.0.1:8085 and sign in. Stop with Ctrl+C.
+The launcher uses the local XAMPP defaults (127.0.0.1, port 3306, root, blank password). For a customized installation, supply PHARMACY_DB_USER, PHARMACY_DB_PORT and PHARMACY_DB_PASSWORD through your local environment before first launch. Existing .env settings are preserved. Only use blank credentials on an isolated local test installation.
+
+The first launch creates a manager and prints a unique password once. Save it privately. Later runs keep existing accounts. The default register is empty. For a disposable training installation, append **-Demo** to the first launch command to create fictional Afghan inventory and sales. Open http://127.0.0.1:8085 and sign in. Stop with Ctrl+C.
 
 From the project directory, run the following for later updates.
 
