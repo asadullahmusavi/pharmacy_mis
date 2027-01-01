@@ -1,0 +1,16 @@
+/vendor
+/node_modules
+/.env
+/.env.*
+!/.env.example
+/storage/*
+!/storage/.gitignore
+/bootstrap/cache/*
+!/bootstrap/cache/.gitignore
+*.sql
+*.sqlite*
+*.log
+/.idea
+/.vscode
+/.phpunit.result.cache
+/.codex
