@@ -65,4 +65,4 @@ if ($manager -eq 'missing') {
 }
 Invoke-PharmacyCommand php @('artisan','view:clear')
 Write-Host 'Open http://127.0.0.1:8085 in your browser. Press Ctrl+C to stop.'
-Invoke-PharmacyCommand php @('artisan','serve','--host=127.0.0.1','--port=8085')
+Invoke-PharmacyCommand php @('artisan','serve','--no-reload','--host=127.0.0.1','--port=8085')
