@@ -29,10 +29,15 @@ class InventoryController
     public function create(Request $request)
     {
         $this->manager();
-        DB::table('products')->insert($request->validate($this->prices() + [
+        $data = $request->validate($this->prices() + [
             'sku' => 'required|string|max:60|unique:products', 'name' => 'required|string|max:150',
             'unit' => 'required|string|max:50',
-        ]));
+        ]);
+        DB::transaction(function () use ($data) {
+            $data['unit_id'] = Catalog::unitId($data['unit']);
+            unset($data['unit']);
+            DB::table('products')->insert($data);
+        });
 
         return back()->with('status', 'Product added. Receive a batch to make it available.');
     }
@@ -90,7 +95,7 @@ class InventoryController
                 'stock' => $data['received'], 'arrived' => now(), 'user_id' => auth()->id(),
             ]);
         } catch (UniqueConstraintViolationException $e) {
-            return back()->withErrors(['invoice' => 'This invoice line was already received.']);
+            return back()->withInput()->withErrors(['invoice' => 'This invoice line was already received.']);
         }
 
         return back()->with('status', 'Stock received.');
@@ -109,6 +114,6 @@ class InventoryController
             DB::table('withdrawals')->insert($data + ['user_id' => auth()->id(), 'removed' => now()]);
         });
 
-        return back()->with('status','Withdrawal recorded.');
+        return back()->with('status', 'Withdrawal recorded.');
     }
 }

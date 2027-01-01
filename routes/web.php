@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\PrescriptionController;
 use App\Http\Controllers\SalesController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,6 +31,9 @@ Route::middleware('auth')->group(function () {
     Route::post('/sales', [SalesController::class, 'sell']);
     Route::get('/sales', [SalesController::class, 'history']);
     Route::get('/sales/{id}', [SalesController::class, 'receipt'])->whereNumber('id');
+    Route::get('/prescriptions', [PrescriptionController::class, 'index']);
+    Route::get('/prescriptions/{id}', [PrescriptionController::class, 'show'])->whereNumber('id');
+    Route::post('/prescriptions/{id}', [PrescriptionController::class, 'verify'])->whereNumber('id');
     Route::get('/inventory', [InventoryController::class, 'index']);
     Route::post('/inventory', [InventoryController::class, 'create']);
     Route::post('/inventory/{id}', [InventoryController::class, 'price']);

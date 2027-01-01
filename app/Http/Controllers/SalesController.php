@@ -9,18 +9,23 @@ use Illuminate\Support\Facades\DB;
 
 class SalesController
 {
-    public function dashboard()
+    public function dashboard(Request $request)
     {
         $products = Catalog::products();
+        $period = (int) $request->query('period', 7);
+        if (! in_array($period, [7, 14, 30])) {
+            $period = 7;
+        }
+        $plan = Catalog::replenishment($products);
         $low = $products->filter(fn ($p) => $p->stock <= $p->minimum);
         $alerts = Catalog::batches()->where('stock', '>', 0)->where('expiry', '<=', today()->addDays(60)->toDateString())->get();
-        $daily = DB::table('sales')->where('sold', '>=', today()->subDays(6))
+        $daily = DB::table('sales')->where('sold', '>=', today()->subDays($period - 1))
             ->selectRaw('date(sold) as day, sum(total) as revenue, count(*) as orders')
             ->groupByRaw('date(sold)')->get()->keyBy('day');
-        $days = collect(range(6, 0))->map(fn ($n) => today()->subDays($n));
+        $days = collect(range($period - 1, 0))->map(fn ($n) => today()->subDays($n));
         $sales = $this->sales()->limit(6)->get();
 
-        return view('dashboard', compact('products', 'low', 'alerts', 'daily', 'days', 'sales'));
+        return view('dashboard', compact('plan', 'period', 'products', 'low', 'alerts', 'daily', 'days', 'sales'));
     }
 
     public function pos()
@@ -66,9 +71,11 @@ class SalesController
         $sale = $this->sales()->where('sales.id', $id)->first();
         abort_unless($sale, 404);
         $lines = DB::table('lines as l')->join('batches as b', 'b.id', '=', 'l.batch_id')
-            ->join('products as p', 'p.id', '=', 'b.product_id')->where('sale_id', $id)
-            ->select('p.name','p.unit','l.price','l.qty','b.lot','b.expiry')->get();
+            ->join('products as p', 'p.id', '=', 'b.product_id')->join('units as u', 'u.id', '=', 'p.unit_id')->where('sale_id', $id)
+            ->select('p.name', 'u.label as unit', 'l.price', 'l.qty', 'b.lot', 'b.expiry')->get();
 
-        return view('receipt',compact('sale','lines'));
+        $rx = auth()->user()->manager() ? DB::table('prescriptions')->where('sale_id', $id)->first() : null;
+
+        return view('receipt', compact('sale','lines','rx'));
     }
 }

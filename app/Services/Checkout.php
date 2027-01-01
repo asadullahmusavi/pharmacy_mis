@@ -51,8 +51,11 @@ class Checkout
             }
             $id = DB::table('sales')->insertGetId([
                 'user_id' => $user->id, 'token' => $data['token'], 'sold' => now(),
-                'total' => $total, 'paid' => $data['paid'], 'rx' => $data['rx'] ?? null,
+                'total' => $total, 'paid' => $data['paid'],
             ]);
+            if (! empty($data['rx']) && $user->manager()) {
+                DB::table('prescriptions')->insert(['sale_id' => $id, 'reference' => $data['rx']]);
+            }
             foreach ($lines as $line) {
                 DB::table('lines')->insert($line + ['sale_id' => $id]);
             }

@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Services\Catalog;
 use App\Services\Checkout;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Contracts\Console\Kernel;
@@ -75,5 +76,12 @@ rejects(fn () => $service->sell($manager, $cart), 'expired stock');
 $cart = ['token' => Str::uuid()->toString(), 'items' => [['id' => 6, 'qty' => 1]], 'expected' => 95, 'paid' => 95];
 rejects(fn () => $service->sell($manager, $cart), 'missing prescription reference');
 $cart['rx'] = 'TEST';
-rejects(fn () => $service->sell($cashier,$cart), 'cashier restriction');
-verify($service->sell($manager,$cart) > 0,'manager with reference');
+rejects(fn () => $service->sell($cashier, $cart), 'cashier restriction');
+verify($service->sell($manager, $cart) > 0, 'manager with reference');
+
+verify(DB::table('prescriptions')->where('reference', 'TEST')->count() === 1, 'prescription reference linked once');
+verify(Catalog::dispensed($sale)->first()->qty == 2, 'dispensed items consolidated across lots');
+$unit = Catalog::unitId('Box');
+verify($unit === Catalog::unitId('Box'), 'shared units');
+$forecast = Catalog::replenishment(collect([(object) ['id' => 999, 'stock' => 2, 'minimum' => 10]]));
+verify($forecast->first()->suggested === 8 && $forecast->first()->coverage === null, 'reorder floor without sales');

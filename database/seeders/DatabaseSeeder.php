@@ -3,6 +3,7 @@
 namespace Database\Seeders;
 
 use App\Models\User;
+use App\Services\Catalog;
 use App\Services\Checkout;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +35,8 @@ class DatabaseSeeder extends Seeder
                 ['Hand sanitiser 100 ml', 'Bottle', 65, 12, -2],
             ] as $i => $row) {
                 [$name,$unit,$price,$qty,$days] = $row;
-                $id = DB::table('products')->insertGetId(compact('name', 'unit', 'price') + [
+                $id = DB::table('products')->insertGetId(compact('name', 'price') + [
+                    'unit_id' => Catalog::unitId($unit),
                     'sku' => 'AF-'.(1001 + $i), 'minimum' => 15, 'restricted' => $row[5] ?? false,
                 ]);
                 $ids[] = $id;

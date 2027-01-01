@@ -13,9 +13,18 @@
 <input type="hidden" name="expected">
 <div id="lines" data-old="{{ json_encode(old('items',[])) }}"></div>
 <div class="row"><h2>Total</h2><strong id="total">0 AFN</strong></div>
+@if(auth()->user()->manager())
+<label class="check"><input type="checkbox" id="include-rx" @checked(old('rx'))> Attach prescription</label>
+@endif
 <label hidden id="rx">Verified prescription reference<input name="rx" maxlength="80" value="{{ old('rx') }}" placeholder="Reference only, no patient details"></label>
 <label>Cash received (AFN)<input type="number" required name="paid" min="1" max="1000000000000" value="{{ old('paid') }}"></label>
 <p id="change" aria-live="polite"></p>
-<button id="checkout" disabled><x-icon name="circle-check"/> Complete sale</button>
+<button id="checkout" disabled><x-icon name="circle-check"/> Review sale</button>
+<dialog id="review" aria-labelledby="review-title">
+<div class="row"><h2 id="review-title">Confirm payment</h2><button type="button" class="quiet" data-close aria-label="Close"><x-icon name="x"/></button></div>
+<div id="basket-review"></div>
+<p id="payment-summary"></p>
+<button id="confirm-sale">Complete sale</button>
+</dialog>
 </form></section></div>
 @endsection

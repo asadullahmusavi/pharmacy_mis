@@ -38,3 +38,13 @@ The updater checks the remote and branch and uses fast-forward pulls. It preserv
 - The local development server binds to loopback. Before live operation, arrange qualified local review of dispensing, prescription controls, receipt requirements, backups, access control and deployment. There is no clinical decision support, automated prescription validation, insurance, refunds, or controlled-drug register. The application does not certify legal compliance.
 
 Design references include [Farmaku](https://dribbble.com/shots/26757622-Farmaku-Admin-Pharmacy-Dashboard-Website-UI-Design) and [PharmaFlow BD](https://dribbble.com/shots/27688776-PharmaFlow-BD-Pharmacy-Management-Dashboard). Local icons use Lucide under the license in public/LUCIDE-LICENSE.txt.
+
+## Dashboard, billing and prescriptions
+
+The update runs a migration on startup. Stop the previous server and back up both the database and the matching .env before upgrading. Preserve APP_KEY to decrypt existing prescription copies. The migration replaces products.unit with a reference to units and moves sales.rx into prescriptions. Prescription items reference dispensed products and consolidate quantities across lots. Verified copies prevent a destructive migration rollback.
+
+- Sales trend uses Kabul calendar days, including today. Select 7D, 14D or 30D. Hover, focus or tap a point for the exact amount.
+- Stock health counts products using only usable batches. Low stock includes positive quantities at or below the reorder threshold. Empty products are counted separately in the chart.
+- For each product the suggested order is the larger of the reorder threshold and 14 days of demand, rounded up, less usable stock, floored at zero. The daily average uses the preceding 30 complete days including zero days. Products with short histories can be underestimated. Review suggestions manually.
+- For a cash bill, review the payment, complete the sale and select **Print bill**. Reopen bills from Sales reports. Choose A4 in the print dialog and disable browser headers and footers.
+- For a dispensing copy, a manager attaches the original reference at checkout and opens **Prepare prescription copy** from the bill or the Prescriptions register. Enter the patient code, original prescriber, date and verbatim directions for each applicable product. Verify against the original before saving. The verified record is locked. The patient code, prescriber and directions are encrypted. The reference is searchable database text and should contain no identifying details. Select **Print prescription** to print a copy. This workflow cannot issue a new prescription.

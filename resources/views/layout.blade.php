@@ -3,17 +3,19 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{{ $title }} · Pharmacy MIS</title>
-<link rel="stylesheet" href="/app.css">
-<script defer src="/app.js"></script>
+<link rel="stylesheet" href="/app.css?v=2">
+<script defer src="/app.js?v=2"></script>
 </head>
 <body>
+<div class="loading" aria-hidden="true"></div>
 @auth
 <aside>
 <div class="brand"><i>+</i> Pharmacy <em>MIS</em></div>
-<nav>
-@foreach(['/' => ['Overview','layout-dashboard'],'/pos'=>['Point of sale','shopping-basket'],'/inventory'=>['Inventory','boxes'],'/stock'=>['Stock entries','package-plus'],'/suppliers'=>['Suppliers','truck'],'/sales'=>['Sales reports','receipt-text']] as $url=>[$label,$icon])
-@continue(!auth()->user()->manager() && in_array($url,['/stock','/suppliers']))
-<a href="{{ $url }}" class="{{ request()->is(ltrim($url,'/') ?: '/') ? 'active':'' }}"><x-icon :name="$icon"/>{{ $label }}</a>
+<button class="menu-toggle" type="button" aria-expanded="false" aria-controls="navigation"><x-icon name="menu"/> Menu</button>
+<nav id="navigation" aria-label="Workspace">
+@foreach(['/' => ['Overview','layout-dashboard'],'/pos'=>['Point of sale','shopping-basket'],'/inventory'=>['Inventory','boxes'],'/stock'=>['Stock entries','package-plus'],'/suppliers'=>['Suppliers','truck'],'/prescriptions'=>['Prescriptions','clipboard-list'],'/sales'=>['Sales reports','receipt-text']] as $url=>[$label,$icon])
+@continue(!auth()->user()->manager() && in_array($url,['/stock','/suppliers','/prescriptions']))
+<a href="{{ $url }}" class="{{ ('/'.request()->segment(1)) === $url ? 'active':'' }}"><x-icon :name="$icon"/>{{ $label }}</a>
 @endforeach
 </nav>
 <form class="account" action="/logout" method="post">@csrf
@@ -27,6 +29,6 @@
 @if(!request()->is('pos'))<a href="/pos" class="btn"><x-icon name="plus"/> New sale</a>@endif</header>
 @endauth
 @if($errors->any())<p class="notice bad" role="alert">{{ $errors->first() }}</p>@endif
-@if(session('status'))<p class="notice">{{ session('status') }}</p>@endif
+@if(session('status'))<p role="status" class="notice">{{ session('status') }}</p>@endif
 @yield('content')
 </main></body></html>

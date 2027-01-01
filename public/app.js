@@ -1,9 +1,25 @@
 const search = document.querySelector('.search');
-search?.addEventListener('input', () => {
+const low = document.querySelector('#low');
+function filterRows() {
+    if (!search) return;
+    let count = 0;
     for (const row of document.querySelectorAll('[data-filter]')) {
-        row.hidden = !row.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+        row.hidden = (low?.checked && row.dataset.low !== '1') || !row.textContent.toLowerCase().includes(search.value.trim().toLowerCase());
+        if (!row.hidden) count++;
     }
-});
+    const empty = document.querySelector('#no-results');
+    if (empty) empty.hidden = count > 0;
+}
+if (search && document.querySelector('[data-filter]')) {
+    const empty = document.createElement('p');
+    empty.id = 'no-results';
+    empty.setAttribute('role','status');
+    empty.textContent = 'No matching results. Try a different search or filter.';
+    search.closest('section').append(empty);
+    search.addEventListener('input',filterRows);
+    low?.addEventListener('change',filterRows);
+    filterRows();
+}
 
 const form = document.querySelector('#sale');
 if (form) {
@@ -18,7 +34,7 @@ if (form) {
         document.querySelector('#checkout').disabled = difference < 0 || !cart.size;
     }
     function update() {
-        let total = 0, rx = false;
+        let total = 0, rx = Boolean(document.querySelector('#include-rx')?.checked);
         for (const p of cart.values()) {
             total += p.price * p.qty;
             rx ||= Boolean(Number(p.restricted));
@@ -75,6 +91,95 @@ if (form) {
         if (match) {match.click(); search.value = ''; search.dispatchEvent(new Event('input'));}
     };
     paid.oninput = balance;
-    form.onsubmit = () => { document.querySelector('#checkout').disabled = true; };
+    document.querySelector('#include-rx')?.addEventListener('change',update);
+    const review = document.querySelector('#review');
+    form.addEventListener('submit',event => {
+        if (review.open && event.submitter?.id === 'confirm-sale') return;
+        event.preventDefault();
+        if (!cart.size || Number(paid.value) < Number(form.elements.expected.value)) return;
+        const summary = document.querySelector('#basket-review');
+        summary.replaceChildren();
+        for (const p of cart.values()) {
+            const row = document.createElement('div');
+            row.className = 'item';
+            row.textContent = p.qty + ' × ' + p.name + ' (' + p.unit + ')';
+            const amount = document.createElement('span');
+            amount.textContent = money(p.qty * p.price);
+            row.append(amount);
+            summary.append(row);
+        }
+        document.querySelector('#payment-summary').textContent =
+            'Total ' + document.querySelector('#total').textContent + ' · Cash ' +
+            money(Number(paid.value)) + ' · ' + document.querySelector('#change').textContent;
+        if (!review.open) review.showModal();
+    });
     render();
 }
+
+for (const trigger of document.querySelectorAll('[data-open]')) {
+    trigger.onclick = () => document.getElementById(trigger.dataset.open).showModal();
+}
+for (const button of document.querySelectorAll('[data-close]')) {
+    button.onclick = () => button.closest('dialog').close();
+}
+const retry = document.querySelector('dialog[data-reopen]');
+if (retry) {
+    const previous = JSON.parse(retry.dataset.previous);
+    retry.querySelectorAll('input:not([type=hidden]),select').forEach(field => {
+        if (Object.hasOwn(previous,field.name)) field.value = previous[field.name] ?? '';
+    });
+    retry.showModal();
+}
+const menu = document.querySelector('.menu-toggle');
+if (menu) {
+    menu.addEventListener('click',() => {
+        menu.setAttribute('aria-expanded',String(menu.getAttribute('aria-expanded') !== 'true'));
+    });
+    document.addEventListener('keydown',event=>{
+        if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
+            menu.setAttribute('aria-expanded','false');
+            menu.focus();
+        }
+    });
+}
+
+const readout = document.querySelector('#readout');
+if (readout) {
+    const original = readout.textContent;
+    for (const point of document.querySelectorAll('.point')) {
+        point.onfocus = point.onmouseenter = point.onclick = () => {
+            readout.textContent = point.dataset.hint;
+        };
+        point.onblur = point.onmouseleave = () => {readout.textContent = original;};
+    }
+}
+function startLoading() {
+    document.body.classList.add('busy');
+}
+document.addEventListener('submit', event => {
+    if (event.defaultPrevented) return;
+    if (event.target.hasAttribute('aria-busy')) {
+        event.preventDefault();
+        return;
+    }
+    event.target.setAttribute('aria-busy','true');
+    if (event.submitter) {
+        event.submitter.classList.add('waiting');
+        event.submitter.disabled = true;
+    }
+    startLoading();
+});
+document.addEventListener('click',event => {
+    const link = event.target.closest('a[href]');
+    if (link && !event.defaultPrevented && !event.ctrlKey && !event.metaKey &&
+        !event.shiftKey && !link.target && !link.hash && link.origin === location.origin) startLoading();
+});
+window.addEventListener('pageshow',event => {
+    document.body.classList.remove('busy');
+    document.querySelectorAll('form[aria-busy]').forEach(f=>f.removeAttribute('aria-busy'));
+    document.querySelectorAll('.waiting').forEach(b=>{
+        b.disabled=false;
+        b.classList.remove('waiting');
+    });
+    if (event.persisted && (form || location.pathname.startsWith('/prescriptions'))) location.reload();
+});
