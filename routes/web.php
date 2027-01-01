@@ -1,0 +1,41 @@
+<?php
+
+use App\Http\Controllers\InventoryController;
+use App\Http\Controllers\SalesController;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Route;
+
+Route::view('/login', 'login')->name('login');
+Route::post('/login', function (Request $request) {
+    $credentials = $request->validate(['email' => 'required|email', 'password' => 'required|string']);
+    if (! Auth::attempt($credentials)) {
+        return back()->withErrors(['email' => 'Check your email and password.']);
+    }
+    $request->session()->regenerate();
+
+    return redirect('/');
+})->middleware('throttle:8,1');
+
+Route::middleware('auth')->group(function () {
+    Route::post('/logout', function (Request $request) {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect('/login');
+    });
+    Route::get('/', [SalesController::class, 'dashboard']);
+    Route::get('/pos', [SalesController::class, 'pos']);
+    Route::post('/sales', [SalesController::class, 'sell']);
+    Route::get('/sales', [SalesController::class, 'history']);
+    Route::get('/sales/{id}', [SalesController::class, 'receipt'])->whereNumber('id');
+    Route::get('/inventory', [InventoryController::class, 'index']);
+    Route::post('/inventory', [InventoryController::class, 'create']);
+    Route::post('/inventory/{id}', [InventoryController::class, 'price']);
+    Route::get('/suppliers', [InventoryController::class, 'suppliers']);
+    Route::post('/suppliers', [InventoryController::class, 'addSupplier']);
+    Route::get('/stock', [InventoryController::class, 'stock']);
+    Route::post('/stock', [InventoryController::class, 'receive']);
+    Route::post('/withdraw', [InventoryController::class, 'withdraw']);
+});
