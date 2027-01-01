@@ -5,11 +5,34 @@ function Invoke-PharmacyCommand {
     & $Program @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Program failed. Check the message above." }
 }
-foreach ($program in @('git','php','composer')) {
+foreach ($program in @('git','php')) {
     Get-Command $program -ErrorAction Stop | Out-Null
 }
 if ((git branch --show-current) -ne 'main') { throw 'Please select main first.' }
-Invoke-PharmacyCommand composer @('install','--no-interaction','--prefer-dist','--optimize-autoloader')
+$install = @('install','--no-interaction','--prefer-dist','--optimize-autoloader')
+if (Get-Command composer -CommandType Application -ErrorAction SilentlyContinue) {
+    Invoke-PharmacyCommand composer $install
+} else {
+    $tools = Join-Path $env:LOCALAPPDATA 'PharmacyMIS'
+    [void][IO.Directory]::CreateDirectory($tools)
+    $phar = Join-Path $tools 'composer-2.11.4.phar'
+    $digest = '564e8ef1c09f08d3e3244b652e61379ee5153a8ea014debce0490ac9f81ec8de'
+    if (!(Test-Path -LiteralPath $phar) -or (Get-FileHash -LiteralPath $phar -Algorithm SHA256).Hash -ne $digest) {
+        Write-Host 'Downloading Composer for Pharmacy MIS...'
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $temp = Join-Path $tools ([IO.Path]::GetRandomFileName())
+        try {
+            Invoke-WebRequest -UseBasicParsing -Uri 'https://getcomposer.org/download/2.11.4/composer.phar' -OutFile $temp
+            if ((Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash -ne $digest) {
+                throw 'Composer checksum failed. Download discarded.'
+            }
+            Move-Item -LiteralPath $temp -Destination $phar -Force
+        } finally {
+            if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp }
+        }
+    }
+    Invoke-PharmacyCommand php (@($phar) + $install)
+}
 if (!(Test-Path .env)) {
     $dbUser = Read-Host 'MySQL username (Enter for root)'
     if (!$dbUser) { $dbUser = 'root' }
