@@ -1,6 +1,7 @@
 @extends('layout',['title'=>'Stock entries'])
 @section('content')
-<div class="tools"><x-modal id="receive" action="+ Receive stock" heading="Receive a batch">
+@section('actions')
+<x-modal id="receive" action="+ Receive stock" heading="Receive a batch">
 @if($products->isEmpty() || $suppliers->isEmpty())
 <p>First add a <a href="/inventory">product</a> and a <a href="/suppliers">supplier</a>.</p>
 @else
@@ -12,7 +13,8 @@
 <label>Unit cost (AFN)<input type="number" name="cost" required min="0"></label>
 <label>Units received<input type="number" min="1" name="received" required></label>
 <button>Receive stock</button></form>
-@endif</x-modal></div>
+@endif</x-modal>
+@endsection
 <section><h2>Batch register</h2><p>Stock is blocked from the start of the expiry date in Kabul.</p>
 <div class="table"><table><thead><tr><th>Product / lot</th><th>Supplier / invoice</th><th>Expiry</th><th>Cost</th><th>Left / received</th><th>Action</th></tr></thead><tbody>
 @foreach($batches as $b)

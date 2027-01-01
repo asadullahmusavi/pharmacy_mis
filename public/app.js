@@ -183,3 +183,42 @@ window.addEventListener('pageshow',event => {
     });
     if (event.persisted && (form || location.pathname.startsWith('/prescriptions'))) location.reload();
 });
+
+const finder = document.getElementById('find');
+if (finder) {
+    const input = finder.querySelector('input');
+    const matches = document.querySelector('#matches');
+    const pages = [...document.querySelectorAll('nav a')];
+    function showMatches() {
+        const term = input.value.trim().toLowerCase();
+        matches.replaceChildren();
+        for (const page of pages) {
+            if (page.textContent.toLowerCase().includes(term)) {
+                matches.append(page.cloneNode(true));
+            }
+        }
+    }
+    showMatches();
+    input.addEventListener('input',showMatches);
+    document.addEventListener('keydown',event=>{
+        if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase()==='k') {
+            event.preventDefault();
+            if (!document.querySelector('dialog[open]')) finder.showModal();
+            if (finder.open) input.select();
+        }
+    });
+    const clock = document.querySelector('.local time');
+    const format = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Kabul', hour:'2-digit',minute:'2-digit'});
+    const tick = () => {clock.textContent = format.format(new Date());};
+    tick();
+    setInterval(tick,15000);
+}
+const reveal = document.querySelector('#reveal');
+if (reveal) {
+    reveal.onclick = () => {
+        const password = document.querySelector('#password');
+        const hidden = password.type === 'password';
+        password.type = hidden ? 'text' : 'password';
+        reveal.setAttribute('aria-label',hidden?'Hide password':'Show password');
+    };
+}

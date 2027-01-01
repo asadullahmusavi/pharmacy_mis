@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Services\Catalog;
 use App\Services\Checkout;
+use App\Services\SalesChart;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -19,13 +20,14 @@ class SalesController
         $plan = Catalog::replenishment($products);
         $low = $products->filter(fn ($p) => $p->stock <= $p->minimum);
         $alerts = Catalog::batches()->where('stock', '>', 0)->where('expiry', '<=', today()->addDays(60)->toDateString())->get();
-        $daily = DB::table('sales')->where('sold', '>=', today()->subDays($period - 1))
+        $daily = DB::table('sales')->where('sold', '>=', today()->subDays(2 * $period - 1))->where('sold', '<', today()->addDay())
             ->selectRaw('date(sold) as day, sum(total) as revenue, count(*) as orders')
             ->groupByRaw('date(sold)')->get()->keyBy('day');
         $days = collect(range($period - 1, 0))->map(fn ($n) => today()->subDays($n));
+        $chart = SalesChart::series($days, $daily);
         $sales = $this->sales()->limit(6)->get();
 
-        return view('dashboard', compact('plan', 'period', 'products', 'low', 'alerts', 'daily', 'days', 'sales'));
+        return view('dashboard', compact('chart','plan', 'period', 'products', 'low', 'alerts', 'daily', 'days', 'sales'));
     }
 
     public function pos()
