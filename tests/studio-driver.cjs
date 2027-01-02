@@ -7,6 +7,7 @@ exports.studioDriver = page => {
         if (await dialog.count() && await dialog.evaluate(node => node.open)) {
             await dialog.getByRole('button', {name: 'Close preview', exact: true}).click();
             await dialog.waitFor({state: 'hidden'});
+            await page.locator('#rx-preview-frame').waitFor({state: 'detached'});
         }
     }
     async function field(name) {

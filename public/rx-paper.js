@@ -60,8 +60,9 @@
         }
     }
     async function fontAvailable(key){
-        if(key==='vazirmatn'){
-            try{await document.fonts.load('400 12px RxVazirmatn');return document.fonts.check('400 12px RxVazirmatn');}catch{return false;}
+        const webFonts={vazirmatn:'RxVazirmatn',lalezar:'RxLalezar',titr_web:'RxTitrWeb'};
+        if(webFonts[key]){
+            try{const faces=await document.fonts.load('400 12px '+webFonts[key], 'نام کلینیک');return faces.length>0&&faces.every(face=>face.status==='loaded');}catch{return false;}
         }
         const names={titr:['B Titr','Titr','Bahij Titr Bold'],nazanin:['B Nazanin'],mitra:['B Mitra'],amiri:['Amiri'],naskh:['Noto Naskh Arabic'],tahoma:['Tahoma'],arial:['Arial'],times:['Times New Roman'],custom:[body.dataset.customFont]};
         for(const family of names[key]||[]){try{await new FontFace('rxProbe','local("'+family+'")').load();return true;}catch{/* Try the next exact local alias. */}}
@@ -77,7 +78,7 @@
             const selections=[...new Set([body.dataset.titleFont,body.dataset.bodyFont])];
             const available=await Promise.all(selections.map(fontAvailable));await document.fonts.ready;
             const missing=selections.filter((_,i)=>!available[i]);
-            if(missing.length){warning.hidden=false;warning.textContent='Font substitution: '+missing.join(', ')+'. Install the chosen font on this printing PC (or run php artisan rx:fonts for Vazirmatn), then reload. The current preview uses fallback fonts.';}
+            if(missing.length){warning.hidden=false;warning.textContent='Font substitution: '+missing.join(', ')+'. Run php artisan rx:fonts for app fonts; install legacy/custom fonts on this printing PC, then reload. The current preview uses fallback fonts.';}
             newPage();for(const entry of source.querySelectorAll('[data-rx-entry]'))addEntry(entry);
             pages.querySelectorAll('.rx-sheet').forEach((sheet,i)=>{sheet.querySelector('[data-page-number]').textContent=String(i+1);sheet.querySelector('[data-page-total]').textContent=String(pageCount);});
             const expected=[...source.querySelectorAll('.rx-text')].map(n=>n.textContent).join('');

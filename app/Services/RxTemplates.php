@@ -18,7 +18,8 @@ class RxTemplates
         'amber'=>['label'=>'Amber letterhead','hint'=>'Warm accent header and full-width writing area.','accent'=>'#B35A08','secondary'=>'#43378F','layout'=>'stacked','sidebar'=>'none'],
     ];
     public const FONTS = [
-        'vazirmatn'=>'Vazirmatn / وزیرمتن','titr'=>'Titr / B Titr — installed on this PC',
+        'vazirmatn'=>'Vazirmatn / وزیرمتن — app font','lalezar'=>'Lalezar / لاله‌زار — app font',
+        'titr_web'=>'Titr / تیتر — FarsiWeb app font','titr'=>'B Titr — legacy PC font',
         'nazanin'=>'B Nazanin — installed on this PC','mitra'=>'B Mitra — installed on this PC',
         'amiri'=>'Amiri — installed on this PC','naskh'=>'Noto Naskh Arabic — installed on this PC',
         'tahoma'=>'Tahoma','arial'=>'Arial','times'=>'Times New Roman','custom'=>'Another installed font',
@@ -86,7 +87,7 @@ class RxTemplates
     public static function design(object $row): array { return json_decode($row->design,true,512,JSON_THROW_ON_ERROR); }
     public static function available() { return DB::table('prescription_templates')->where('is_active',true)->orderByDesc('is_default')->orderBy('name')->get(); }
 
-    public static function save(User $actor,array $input,?int $id=null,?UploadedFile $logo=null): int
+    public static function save(User $actor,array $input,?int $id=null,UploadedFile $logo=null): int
     {
         $actor->requirePermission('settings.manage');
         $meta=Validator::make($input,['name'=>'required|string|max:100','version'=>'required|integer|min:0',
@@ -122,11 +123,11 @@ class RxTemplates
         if(!$row) throw ValidationException::withMessages(['template_id'=>'Choose an active template. This template is no longer active.']);
         return json_encode(['id'=>$row->id,'version'=>$row->version,'name'=>$row->name,'design'=>self::design($row)],JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR);
     }
-    public static function fonts(): array { return ['vazirmatn'=>is_file(public_path('fonts/rx/Vazirmatn.woff2'))]; }
+    public static function fonts(): array { return RxFontAssets::status(); }
     public static function family(string $key,string $custom=''): string
     {
         $font=match($key){
-            'titr'=>"'RxTitr'",'nazanin'=>"'B Nazanin'",'mitra'=>"'B Mitra'",'amiri'=>"'Amiri'",'naskh'=>"'Noto Naskh Arabic'",
+            'lalezar'=>"'RxLalezar'",'titr_web'=>"'RxTitrWeb'",'titr'=>"'RxTitr'",'nazanin'=>"'B Nazanin'",'mitra'=>"'B Mitra'",'amiri'=>"'Amiri'",'naskh'=>"'Noto Naskh Arabic'",
             'tahoma'=>"'Tahoma'",'arial'=>"'Arial'",'times'=>"'Times New Roman'",
             'custom'=>preg_match('/^[\p{L}\p{N} _-]{1,60}$/u',$custom)?"'".$custom."'":"'RxVazirmatn'",default=>"'RxVazirmatn'",
         };

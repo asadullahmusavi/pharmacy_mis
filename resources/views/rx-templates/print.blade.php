@@ -7,10 +7,9 @@ $titleFamily=App\Services\RxTemplates::family($d['title_font'],$d['custom_font']
 $vitals=['bp'=>'BP / فشار خون','pulse'=>'PR / نبض','respiration'=>'RR / تنفس','temperature'=>'T / حرارت','weight'=>'Weight / وزن'];
 @endphp
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><title>{{ $reference }} · Prescription print</title>
-<link rel="stylesheet" href="/rx-paper.css?v=1"><script defer src="/rx-paper.js?v=1"></script>
+<link rel="stylesheet" href="/rx-paper.css?v=1"><script defer src="/rx-paper.js?v=2"></script>
+@include('rx-templates.fonts')
 <style>
-@font-face{font-family:RxVazirmatn;src:local('Vazirmatn')@if($fontStatus['vazirmatn']),url('/fonts/rx/Vazirmatn.woff2') format('woff2')@endif; font-weight:100 900;font-display:swap}
-@font-face{font-family:RxTitr;src:local('B Titr'),local('Titr'),local('Bahij Titr Bold');font-weight:100 900;font-display:swap}
 @page{size:{{ $d['paper']==='a5'?'A5':'A4' }} portrait;margin:{{ (int)$d['margin'] }}mm}
 </style>
 </head>

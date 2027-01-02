@@ -1,38 +1,57 @@
-name: Font source verification
+name: Local fonts and live design verification
 on:
   push:
     branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: pharmacy-fonts-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
-  sources:
+  fonts:
     runs-on: ubuntu-24.04
-    timeout-minutes: 5
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      SESSION_DRIVER: file
+      CACHE_STORE: array
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /tmp/pharmacy-ui.sqlite
     steps:
       - uses: actions/checkout@v4
-      - name: Verify official font distributions
-        shell: bash
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, dom, xml, fileinfo, gd, pdo_sqlite
+          coverage: none
+          tools: composer:v2
+      - name: Install and verify pinned local fonts
         run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/font-source" font-source-results
-          cd "$RUNNER_TEMP/font-source"
-          curl -fLsS --retry 2 --max-time 45 https://deb.debian.org/debian/pool/main/f/fonts-farsiweb/fonts-farsiweb_0.4.dfsg.orig.tar.xz -o source.tar.xz
-          tar -xf source.tar.xz
-          find . -type f \( -iname '*titr*' -o -name 'COPYING' \) -exec sha256sum {} \; | tee "$GITHUB_WORKSPACE/font-source-results/debian-hashes.txt"
-          curl -fLsS --retry 2 --max-time 45 https://sources.debian.org/data/main/f/fonts-farsiweb/0.4.dfsg-13/titr.ttf -o direct-titr.ttf
-          sha256sum direct-titr.ttf | tee -a "$GITHUB_WORKSPACE/font-source-results/debian-hashes.txt"
-          file direct-titr.ttf | tee -a "$GITHUB_WORKSPACE/font-source-results/debian-hashes.txt"
-          cd "$GITHUB_WORKSPACE"
-          git archive --format=tar.gz HEAD > "$RUNNER_TEMP/review-source.tar.gz"
+          mkdir -p font-artifacts
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan rx:fonts | tee font-artifacts/install.log
+          php artisan rx:fonts --check | tee font-artifacts/check.log
+          php tests/font-assets.php | tee font-artifacts/integration.log
+          grep -Fx 'PASS local font verification complete' font-artifacts/integration.log
+          npm install --prefix "$RUNNER_TEMP/font-tools" --no-package-lock --no-save playwright@1.57.0
+          "$RUNNER_TEMP/font-tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Exercise real fonts and lightweight live updates
+        run: |
+          php tests/ui-fixture.php
+          php artisan serve --no-reload --host=127.0.0.1 --port=5000 > font-artifacts/server.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:5000/login >/dev/null
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/font-tools/node_modules/playwright" node tests/font-live.cjs 2>&1 | tee font-artifacts/browser.log
+          grep -F 'PASS font and live design browser suite complete:' font-artifacts/browser.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: font-source-checks
-          path: font-source-results/
-          retention-days: 7
-      - uses: actions/upload-artifact@v4
-        with:
-          name: source-review
-          path: ${{ runner.temp }}/review-source.tar.gz
-          retention-days: 1
+          name: font-live-results
+          path: font-artifacts/
+          retention-days: 14
