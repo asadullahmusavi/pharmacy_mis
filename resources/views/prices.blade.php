@@ -1,3 +1,3 @@
-<label>Unit price (AFN)<input type="number" min="1" name="price" required value="{{ $p->price ?? '' }}"></label>
-<label>Reorder at<input type="number" min="0" name="minimum" required value="{{ $p->minimum ?? 10 }}"></label>
-<label>Sale policy<select name="restricted"><option value="1">Prescription</option><option value="0" @selected(isset($p) && !$p->restricted)>General</option></select></label>
+<label>Unit price (AFN)<input type="number" inputmode="numeric" min="1" max="1000000" step="1" name="price" required value="{{ $p->price ?? '' }}"><small class="helper">Selling price for one sale unit.</small></label>
+<label>Reorder at<input type="number" inputmode="numeric" min="0" max="1000000" step="1" name="minimum" required value="{{ $p->minimum ?? 10 }}"><small class="helper">Alert when usable stock reaches this level.</small></label>
+<label>Sale policy<select name="restricted"><option value="1">Prescription — manager verification</option><option value="0" @selected(isset($p) && !$p->restricted)>General sale</option></select></label>

@@ -1,47 +1,63 @@
 @extends('layout', ['title' => 'Finance'])
 @section('content')
-<section><h2>Accounting controls</h2>
-<p>Whole-AFN accrual ledger. Inventory uses moving-average cost; physical dispensing uses earliest expiry. Legacy sales remain in Sales reports, not in this ledger's pre-cutover profit.</p>
+@php $retryCash=old('_form')==='cash'; @endphp
 @if(!$settings->started_at)
-<p class="notice">The ledger has not started. Initialize the current stock snapshot, review it, and enter counted opening cash. The first stock or cash transaction also initializes stock.</p>
-<form method="post" action="/finance/open">@csrf<button>Initialize opening stock</button></form>
-@else
-<p>Ledger started: <strong>{{ $settings->started_at }}</strong>. Closed through: <strong>{{ $settings->closed_through ?: 'Not closed' }}</strong>.</p>
+<section><div class="section-heading"><div><h2>Start your finance ledger</h2><p class="helper">Initialize current stock, review the opening value, then enter independently counted opening cash.</p></div></div>
+<p class="notice warn">Historical cash, supplier debts and equity are not inferred. Opening clearing needs accountant review.</p><form method="post" action="/finance/open">@csrf<button>Initialize opening stock</button></form></section>
 @endif
-<p class="notice">Opening clearing is unverified. Historical supplier debts, receivables, tax and opening equity are not inferred. Have an accountant reconcile the opening position before relying on these reports.</p>
-<p class="notice {{ $reconciled ? '' : 'bad' }}">Current inventory-value and payable reconciliation: {{ $reconciled ? 'Matched' : 'MISMATCH — investigate before further posting' }}.</p>
-<form class="fields" method="get"><label>Profit period from<input name="from" type="date" value="{{ $from }}" required></label><label>Through / balance sheet as of<input name="to" type="date" value="{{ $to }}" max="{{ today()->toDateString() }}" required></label><button>Apply dates</button></form>
+<div class="control-banner"><div><span class="status-dot"></span><strong>Ledger {{ $settings->started_at ? 'initialized' : 'not initialized' }}</strong><small>{{ $settings->started_at ?: 'No opening stock snapshot yet' }} · Closed through {{ $settings->closed_through ?: 'not closed' }}</small></div><span class="tag {{ $reconciled ? '' : 'bad' }}">{{ $reconciled ? 'Current inventory & payables matched' : 'Reconciliation mismatch — investigate' }}</span></div>
+<section class="screen-only"><div class="section-heading"><div><h2>Reporting period</h2><p class="helper">Profit uses the date range. Balance sheet and cash balance use the end date. Supplier ageing is always current.</p></div></div>
+<form class="report-filter" method="get"><label>From<input name="from" type="date" value="{{ $from }}" required></label><label>Through / as of<input name="to" type="date" value="{{ $to }}" max="{{ today()->toDateString() }}" required></label><button>Apply period</button></form>
 </section>
-<section><h2>Profit and loss · {{ $from }} to {{ $to }}</h2>
-<div class="table"><table><thead><tr><th>Measure</th><th>AFN</th></tr></thead><tbody>
-<tr><td>Revenue</td><td>{{ number_format($revenue) }}</td></tr><tr><td>Cost of sales</td><td>{{ number_format($revenue - $gross) }}</td></tr>
-<tr><td>Gross profit</td><td>{{ number_format($gross) }}</td></tr><tr><td>Stock losses, write-downs and operating expenses</td><td>{{ number_format($gross - $profit) }}</td></tr><tr><th>Net profit</th><th>{{ number_format($profit) }}</th></tr>
+<div class="kpi-grid">
+<x-kpi label="Sales revenue" :value="number_format($revenue)" :hint="$from.' to '.$to" icon="chart-no-axes-combined" :currency="true"/>
+<x-kpi label="Gross profit" :value="number_format($gross)" hint="Revenue less cost of sales · selected period" icon="chart-no-axes-combined" :currency="true"/>
+<x-kpi label="Net profit" :value="number_format($profit)" hint="After recorded expenses · selected period" icon="chart-no-axes-combined" :currency="true" :tone="$profit < 0 ? 'bad' : 'accent'"/>
+<x-kpi label="Cash on hand" :value="number_format($byCode[1000]->balance)" :hint="'Book balance as of '.$to" icon="clipboard-list" :currency="true"/>
+</div>
+<div class="quick-links"><a href="#financial-statements">Financial statements</a><a href="#cash-entry">Record cash movement</a><a href="#supplier-ageing">Supplier ageing</a><a href="#cashbook">Cashbook</a><a href="#trial-balance">Trial balance</a><a href="#general-journal">General journal</a><a href="#period-close">Period controls</a></div>
+<div class="split equal" id="financial-statements">
+<section class="report-card"><div class="section-heading"><div><h2>Profit & loss</h2><span class="finance-scope">{{ $from }} to {{ $to }} · AFN</span></div></div>
+<div class="table"><table><thead><tr><th scope="col">Measure</th><th scope="col" class="num">AFN</th></tr></thead><tbody>
+<tr><td>Revenue</td><td class="num">{{ number_format($revenue) }}</td></tr><tr><td>Cost of sales</td><td class="num">{{ number_format($revenue-$gross) }}</td></tr>
+<tr><td><b>Gross profit</b></td><td class="num"><b>{{ number_format($gross) }}</b></td></tr><tr><td>Stock losses, write-downs & operating expenses</td><td class="num">{{ number_format($gross-$profit) }}</td></tr><tr class="total-row"><td>Net profit</td><td class="num">{{ number_format($profit) }}</td></tr>
+</tbody></table></div><p class="helper">Only transactions since ledger initialization. Legacy sales remain in Sales reports.</p></section>
+<section class="report-card"><div class="section-heading"><div><h2>Balance sheet</h2><span class="finance-scope">As of {{ $to }} · AFN</span></div></div>
+<div class="table"><table><thead><tr><th scope="col">Account group</th><th scope="col" class="num">AFN</th></tr></thead><tbody>
+<tr><td>Cash on hand</td><td class="num">{{ number_format($byCode[1000]->balance) }}</td></tr><tr><td>Inventory</td><td class="num">{{ number_format($byCode[1200]->balance) }}</td></tr>
+<tr><td><b>Total assets</b></td><td class="num"><b>{{ number_format($assets) }}</b></td></tr><tr><td>Liabilities</td><td class="num">{{ number_format($liabilities) }}</td></tr><tr><td>Capital, drawings & opening clearing</td><td class="num">{{ number_format($equity) }}</td></tr><tr><td>Cumulative profit since cutover</td><td class="num">{{ number_format($retained) }}</td></tr>
+<tr class="total-row"><td>Accounting equation difference<small>Assets − liabilities − equity − cumulative profit</small></td><td class="num">{{ number_format($assets-$liabilities-$equity-$retained) }}</td></tr>
 </tbody></table></div></section>
-<section><h2>Balance sheet · {{ $to }}</h2>
-<div class="table"><table><tbody>
-<tr><th>Cash</th><td>{{ number_format($byCode[1000]->balance) }}</td><th>Inventory</th><td>{{ number_format($byCode[1200]->balance) }}</td></tr>
-<tr><th>Total assets</th><td>{{ number_format($assets) }}</td><th>Liabilities</th><td>{{ number_format($liabilities) }}</td></tr>
-<tr><th>Capital, drawings and opening clearing (net)</th><td>{{ number_format($equity) }}</td><th>Cumulative profit since cutover</th><td>{{ number_format($retained) }}</td></tr>
-<tr><th>Assets minus liabilities, equity and cumulative profit</th><td colspan="3">{{ number_format($assets - $liabilities - $equity - $retained) }} AFN (must be zero)</td></tr>
-</tbody></table></div></section>
-<section><h2>Trial balance · inception through {{ $to }}</h2>
-<div class="table"><table><thead><tr><th>Account</th><th>Cumulative debits</th><th>Cumulative credits</th><th>Closing debit</th><th>Closing credit</th></tr></thead><tbody>
-@foreach($accounts as $a)<tr><td>{{ $a->code }} · {{ $a->name }}</td><td>{{ number_format($a->debit) }}</td><td>{{ number_format($a->credit) }}</td><td>{{ number_format(max(0,$a->balance)) }}</td><td>{{ number_format(max(0,-$a->balance)) }}</td></tr>@endforeach
-<tr><th>Totals</th><th>{{ number_format($accounts->sum('debit')) }}</th><th>{{ number_format($accounts->sum('credit')) }}</th><th>{{ number_format($accounts->sum(fn($a)=>max(0,$a->balance))) }}</th><th>{{ number_format($accounts->sum(fn($a)=>max(0,-$a->balance))) }}</th></tr>
-</tbody></table></div></section>
-<section><h2>Current supplier payable ageing · {{ today()->toDateString() }}</h2><p>This is today's outstanding balance, independent of the report date filter.</p><div class="table"><table><thead><tr><th>Age past due</th><th>AFN</th></tr></thead><tbody>@foreach($ageing as $bucket=>$amount)<tr><td>{{ $bucket }}</td><td>{{ number_format($amount) }}</td></tr>@endforeach<tr><th>Total</th><th>{{ number_format(array_sum($ageing)) }}</th></tr></tbody></table></div></section>
-<section><h2>Record cash movement</h2><p>Use Purchases to settle suppliers. Sales post cash automatically. Never record either a second time here.</p>
-<form method="post" action="/finance/cash" class="fields">@csrf
-<input type="hidden" name="token" value="{{ (string) Illuminate\Support\Str::uuid() }}">
-<label>Type<select name="kind"><option value="expense">Operating expense</option><option value="capital">Owner capital introduced</option><option value="drawings">Owner drawings (not an expense)</option><option value="opening-cash">Counted opening cash — once only</option></select></label>
-<label>Whole AFN<input type="number" name="amount" min="1" max="1000000000000" step="1" required></label><label>Reason / supporting document<input name="memo" minlength="3" maxlength="255" required></label><button>Post cash entry</button>
+</div>
+<div class="cashflow-grid">
+<section id="cash-entry"><div class="section-heading"><div><h2>Record a cash movement</h2><p class="helper">Sales post cash automatically. Settle supplier invoices in Purchases, not here.</p></div></div>
+<form method="post" action="/finance/cash">@csrf<input type="hidden" name="_form" value="cash"><input type="hidden" name="token" value="{{ $retryCash ? old('token', (string) Illuminate\Support\Str::uuid()) : (string) Illuminate\Support\Str::uuid() }}">
+<div class="fields form-grid-2">
+<label>Movement type<select name="kind">@foreach(['expense'=>'Operating expense','capital'=>'Owner capital introduced','drawings'=>'Owner drawings — not an expense','opening-cash'=>'Counted opening cash — once only'] as $key=>$label)<option value="{{ $key }}" @selected($retryCash && old('kind')===$key)>{{ $label }}</option>@endforeach</select></label>
+<label>Amount (whole AFN)<input type="number" inputmode="numeric" name="amount" min="1" max="1000000000000" step="1" value="{{ $retryCash ? old('amount') : '' }}" required></label>
+<label class="span-all">Reason / supporting document<input name="memo" value="{{ $retryCash ? old('memo') : '' }}" placeholder="Describe the movement and reference its supporting document" minlength="3" maxlength="255" required></label>
+</div><div class="form-actions"><p>Posting date is today's Kabul date.</p><button>Review cash entry</button></div>
 </form></section>
-<section><h2>Cashbook · selected period</h2><div class="table"><table><thead><tr><th>Date / journal</th><th>Source / reference</th><th>Memo</th><th>Cash in</th><th>Cash out</th></tr></thead><tbody>
-@forelse($cashbook as $j)<tr><td>{{ $j->posted_at }}<small>#{{ $j->id }}</small></td><td>{{ $j->source }}<small>{{ $j->reference }}</small></td><td>{{ $j->memo }}</td><td>{{ number_format($j->debit) }}</td><td>{{ number_format($j->credit) }}</td></tr>@empty<tr><td colspan="5">No cash entries in this period.</td></tr>@endforelse
+<section id="supplier-ageing"><div class="section-heading"><div><h2>Supplier payable ageing</h2><span class="finance-scope">Current balances · {{ today()->toDateString() }}</span></div></div><div class="table"><table><thead><tr><th scope="col">Age past due</th><th scope="col" class="num">AFN</th></tr></thead><tbody>
+@foreach($ageing as $bucket=>$amount)<tr><td>{{ $bucket }}</td><td class="num">{{ number_format($amount) }}</td></tr>@endforeach
+<tr class="total-row"><td><b>Total outstanding</b></td><td class="num"><b>{{ number_format(array_sum($ageing)) }}</b></td></tr></tbody></table></div><p class="helper">Independent of the reporting period above.</p><a href="/purchases">Review invoices & pay suppliers →</a></section>
+</div>
+<section id="cashbook"><div class="section-heading"><div><h2>Cashbook</h2><span class="finance-scope">{{ $from }} to {{ $to }} · {{ number_format($cashbook->total()) }} entries</span></div></div>
+<div class="table"><table><thead><tr><th scope="col">Date / journal</th><th scope="col">Source / reference</th><th scope="col">Memo</th><th scope="col" class="num">Cash in AFN</th><th scope="col" class="num">Cash out AFN</th></tr></thead><tbody>
+@forelse($cashbook as $j)<tr><td>{{ $j->posted_at }}<small>Journal #{{ $j->id }}</small></td><td>{{ $j->source }}<small>{{ $j->reference }}</small></td><td>{{ $j->memo }}</td><td class="num">{{ number_format($j->debit) }}</td><td class="num">{{ number_format($j->credit) }}</td></tr>
+@empty<tr><td colspan="5" class="empty-state"><h3>No cash movements in this period</h3><p>Change the date range or record a supported cash transaction.</p></td></tr>@endforelse
 </tbody></table></div>@include('pages', ['list' => $cashbook])</section>
-<section><h2>General journal · latest 100 lines in selected period</h2><div class="table"><table><thead><tr><th>Journal / date</th><th>Source / reference</th><th>Account</th><th>Debit AFN</th><th>Credit AFN</th><th>Memo / user</th></tr></thead><tbody>
-@forelse($journalEntries as $j)<tr><td>#{{ $j->id }}<small>{{ $j->posted_at }}</small></td><td>{{ $j->source }}<small>{{ $j->reference }}</small></td><td>{{ $j->account_code }} · {{ $j->name }}</td><td>{{ number_format($j->debit) }}</td><td>{{ number_format($j->credit) }}</td><td>{{ $j->memo }}<small>User #{{ $j->user_id }}</small></td></tr>@empty<tr><td colspan="6">No journal lines in this period.</td></tr>@endforelse
-</tbody></table></div></section>
-<section><h2>Close reviewed period</h2><p>Close only after reconciliation. This is an immutable audit marker; the application never allows backdated postings or editing posted journals. Closing does not generate year-end transfer journals.</p>
-<form method="post" action="/finance/close" class="fields">@csrf<label>Closed through<input name="through" type="date" max="{{ today()->subDay()->toDateString() }}" required></label><button>Close period</button></form></section>
+<details class="panel" id="trial-balance"><summary>Trial balance · inception through {{ $to }}</summary><p class="helper">All amounts are whole AFN. Closing debit and credit totals should match.</p>
+<div class="table"><table><thead><tr><th scope="col">Account</th><th scope="col" class="num">Cumulative debits</th><th scope="col" class="num">Cumulative credits</th><th scope="col" class="num">Closing debit</th><th scope="col" class="num">Closing credit</th></tr></thead><tbody>
+@foreach($accounts as $a)<tr><td>{{ $a->code }} · {{ $a->name }}</td><td class="num">{{ number_format($a->debit) }}</td><td class="num">{{ number_format($a->credit) }}</td><td class="num">{{ number_format(max(0,$a->balance)) }}</td><td class="num">{{ number_format(max(0,-$a->balance)) }}</td></tr>@endforeach
+<tr class="total-row"><th>Totals</th><td class="num">{{ number_format($accounts->sum('debit')) }}</td><td class="num">{{ number_format($accounts->sum('credit')) }}</td><td class="num">{{ number_format($accounts->sum(fn($a)=>max(0,$a->balance))) }}</td><td class="num">{{ number_format($accounts->sum(fn($a)=>max(0,-$a->balance))) }}</td></tr>
+</tbody></table></div></details>
+<details class="panel" id="general-journal"><summary>General journal · latest 100 lines in selected period</summary><div class="table"><table><thead><tr><th scope="col">Journal / date</th><th scope="col">Source / reference</th><th scope="col">Account</th><th scope="col" class="num">Debit AFN</th><th scope="col" class="num">Credit AFN</th><th scope="col">Memo / user</th></tr></thead><tbody>
+@forelse($journalEntries as $j)<tr><td>#{{ $j->id }}<small>{{ $j->posted_at }}</small></td><td>{{ $j->source }}<small>{{ $j->reference }}</small></td><td>{{ $j->account_code }} · {{ $j->name }}</td><td class="num">{{ number_format($j->debit) }}</td><td class="num">{{ number_format($j->credit) }}</td><td>{{ $j->memo }}<small>User #{{ $j->user_id }}</small></td></tr>@empty<tr><td colspan="6" class="empty-state">No journal lines in this period.</td></tr>@endforelse
+</tbody></table></div></details>
+<details class="panel" id="period-close" @if(old('_form')==='close') open @endif><summary>Period controls & opening-balance notes</summary>
+<p class="notice warn">Opening clearing is unverified. Historical supplier debts, receivables, tax and opening equity are not inferred. Reconcile the opening position with an accountant before relying on these reports.</p>
+<p class="helper">Close only after reconciliation. Closure is forward-only; this screen cannot reopen a period or generate year-end transfer journals.</p>
+<form method="post" action="/finance/close" class="fields">@csrf<input type="hidden" name="_form" value="close"><label>Close through<input name="through" type="date" value="{{ old('_form')==='close' ? old('through') : '' }}" max="{{ today()->subDay()->toDateString() }}" required></label><button class="secondary">Review period closure</button></form>
+</details>
 @endsection
