@@ -49,6 +49,16 @@ if ($manager -eq 'missing') {
     Invoke-PharmacyCommand php @('setup/status.php','--create-manager')
     if ($Demo) { Invoke-PharmacyCommand php @('artisan','db:seed','--no-interaction') }
 }
+# Optional presentation asset. A network/font failure must not keep the pharmacy offline.
+# The installer verifies the pinned upstream font and reuses an existing valid local copy.
+try {
+    & php artisan rx:fonts
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning 'Vazirmatn was not installed. Template previews will identify missing fonts. Retry later with: php artisan rx:fonts'
+    }
+} catch {
+    Write-Warning 'Optional font setup failed. Retry from this project with: php artisan rx:fonts'
+}
 Invoke-PharmacyCommand php @('artisan','view:cache')
 Invoke-PharmacyCommand php @('artisan','up')
 Write-Host "Open http://127.0.0.1:$Port in your browser. Press Ctrl+C to stop."

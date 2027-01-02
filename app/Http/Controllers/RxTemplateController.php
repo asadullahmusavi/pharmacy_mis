@@ -31,15 +31,7 @@ class RxTemplateController
     public function save(Request $request, ?int $id = null)
     {
         $request->user()->requirePermission('settings.manage');
-        $input=$request->all();
-        // Copies may reuse only a server-owned, validated logo. The service ignores raw data URIs.
-        if(!$id && $request->filled('source_id')) {
-            $request->validate(['source_id'=>'integer|exists:prescription_templates,id']);
-            $source=RxTemplates::design(RxTemplates::find((int)$request->source_id));
-            // Supply the source logo as a bounded uploaded file through a separate supported path.
-            $input['source_id']=(int)$request->source_id;
-        }
-        $id=RxTemplates::save($request->user(),$input,$id,$request->file('logo'));
+        $id=RxTemplates::save($request->user(),$request->all(),$id,$request->file('logo'));
         return redirect('/prescription-templates/'.$id.'/edit')->with('status','Template saved. Existing verified copies keep their original design snapshot.');
     }
     public function preview(Request $request)
@@ -56,7 +48,7 @@ class RxTemplateController
         $request->user()->requirePermission('settings.manage');
         $request->user()->requirePermission('documents.print');
         $template=RxTemplates::find($id);
-        abort_unless($template->is_active,409,'Archive templates cannot be used for new stationery.');
+        abort_unless($template->is_active,409,'Archived templates cannot be used for new stationery.');
         return $this->document(RxTemplates::design($template),'blank',$template->name.' · v'.$template->version);
     }
     private function document(array $design,string $mode,string $reference='Template preview')
