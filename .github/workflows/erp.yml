@@ -54,14 +54,14 @@ jobs:
       - name: Syntax and allocation checks
         run: |
           find app database routes setup tests -name '*.php' -print0 | xargs -0 -n1 php -l
-          node --check public/app.js
-          node --check public/erp.js
+          for file in public/*.js tests/*.cjs; do node --check "$file"; done
           php tests/erp-math.php
-      - name: Database integration and regression tests
+      - name: ERP and access integration tests
         run: |
           set -euo pipefail
-          php tests/erp.php ${{ matrix.database == 'mysql' && '--mysql' || '' }} 2>&1 | tee erp-tests.log
+          php tests/access.php ${{ matrix.database == 'mysql' && '--mysql' || '' }} 2>&1 | tee erp-tests.log
           grep -Fx 'PASS ERP integration suite complete' erp-tests.log
+          grep -Fx 'PASS workspace controls suite complete' erp-tests.log
       - name: Compile views and inspect routes
         run: |
           php artisan view:cache

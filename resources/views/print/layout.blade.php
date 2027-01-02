@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>{{ $documentTitle }} · Pharmacy MIS</title><link rel="stylesheet" href="/documents.css?v=1"><script defer src="/documents.js?v=1"></script></head>
+<body class="document format-{{ $format }}">
+<div class="print-toolbar"><a href="{{ $backUrl }}">← Back to record</a><span>{{ $format==='thermal'?'80 mm thermal':($format==='landscape'?'A4 landscape':'A4 portrait') }} · Disable browser headers / footers</span><button type="button" data-print>Print / Save PDF</button></div>
+@if(empty($profile['pharmacy_name']) || empty($profile['address']))<p class="print-warning">Business identity is not configured. A manager must enter verified pharmacy details in Print settings before using this as an official business document.</p>@endif
+@if($legacy)<p class="print-warning">Legacy record: letterhead uses current settings because the original transaction did not store a print-identity snapshot.</p>@endif
+<main class="document-sheet">
+<header class="letterhead"><div><div class="document-kicker">PHARMACY RECORDS</div><h1>{{ $profile['pharmacy_name']??'Pharmacy — business details not configured' }}</h1><div class="address">{{ $profile['address']??'' }}</div><p>@if(!empty($profile['phone']))Tel: {{ $profile['phone'] }}@endif @if(!empty($profile['email'])) · {{ $profile['email'] }}@endif</p>@if(!empty($profile['license']))<p>Registration / license: {{ $profile['license'] }}</p>@endif</div><div class="document-label"><b>{{ $documentType }}</b><span>{{ $reference }}</span><small>AFN · Kabul time</small></div></header>
+@yield('document')
+<footer class="document-footer">@if(!empty($profile['footer']))<p>{{ $profile['footer'] }}</p>@endif<p>{{ $reference }} · Printed {{ now()->format('Y-m-d H:i') }} (Asia/Kabul)</p><small>Generated from Pharmacy MIS records. A reprint does not create a new transaction.</small></footer>
+</main></body></html>

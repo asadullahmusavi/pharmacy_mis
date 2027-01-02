@@ -1,14 +1,3 @@
 @extends('layout',['title'=>'Suppliers'])
-@section('content')
-@section('actions')
-<x-modal id="supplier" action="+ Add supplier" heading="New supplier">
-<form method="post" class="fields">@csrf<input type="hidden" name="_dialog" value="supplier">
-<label>Business name<input name="name" required></label><label>City<input name="city" placeholder="Kabul" required></label>
-<label>Afghan phone (optional)<input name="phone" type="tel" placeholder="+937XXXXXXXX"></label><button>Add supplier</button>
-</form></x-modal>
-@endsection
-<section><div class="row"><h2>Directory</h2><input class="search" type="search" aria-label="Search suppliers" placeholder="Search suppliers"></div>
-@forelse($suppliers as $s)
-<div class="item" data-filter><i><x-icon name="truck"/></i><div><b>{{ $s->name }}</b><small>{{ $s->city }}</small></div><span>{{ $s->phone }}</span></div>
-@empty<p>No suppliers yet.</p>@endforelse</section>
-@endsection
+@section('actions')@if(auth()->user()->allows('suppliers.manage'))<x-modal id="supplier-create" action="Add supplier" heading="New supplier"><form method="post" action="/suppliers">@csrf<input type="hidden" name="_dialog" value="supplier-create"><label>Supplier name<input name="name" required maxlength="100"></label><label>City<input name="city" required maxlength="80"></label><label>Afghan telephone (optional)<input name="phone" placeholder="+93… or 0…"></label><button>Save supplier</button></form></x-modal>@endif @endsection
+@section('content')<section><h2>Supplier directory</h2><div class="table"><table><thead><tr><th>Name</th><th>City</th><th>Telephone</th></tr></thead><tbody>@forelse($suppliers as $supplier)<tr><td>{{ $supplier->name }}</td><td>{{ $supplier->city }}</td><td>{{ $supplier->phone ?: '—' }}</td></tr>@empty<tr><td colspan="3">No suppliers added.</td></tr>@endforelse</tbody></table></div></section>@endsection

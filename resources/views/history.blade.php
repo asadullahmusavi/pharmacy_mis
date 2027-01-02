@@ -1,15 +1,5 @@
 @extends('layout',['title'=>'Sales reports'])
-@section('content')
-<section>
-<form class="fields report"><label>From<input type="date" name="from" value="{{ $from }}" required></label><label>Through<input type="date" name="to" value="{{ $to }}" required></label><button>Apply dates</button></form>
-<div class="summary">
-<div><small>Bills</small><strong>{{ $sales->total() }}</strong></div>
-<div><small>Revenue</small><strong>{{ number_format($total) }} <em>AFN</em></strong></div>
-@if(auth()->user()->manager())
-<div><small>Cost of goods sold</small><strong>{{ number_format($cost) }} <em>AFN</em></strong></div>
-<div><small>Gross profit</small><strong>{{ number_format($total-$cost) }} <em>AFN</em></strong></div>
-@endif
-</div>
-@include('sales')
-@include('pages',['list'=>$sales])</section>
-@endsection
+@section('content')<section><h2>{{ auth()->user()->allows('sales.all')?'All staff sales':'My sales' }}</h2><p class="helper">{{ auth()->user()->allows('sales.all')?'This view includes all staff transactions.':'Only your own transactions are included. Other staff receipts cannot be opened with your account.' }}</p>
+<form class="report-filter" method="get"><label>From<input name="from" type="date" value="{{ $from }}" required></label><label>Through<input name="to" type="date" value="{{ $to }}" required></label><button>Apply dates</button></form>
+<div class="summary"><div><small>Sales total</small><strong>{{ number_format($total) }} AFN</strong></div><div><small>Transactions</small><strong>{{ number_format($sales->total()) }}</strong></div>@if($cost!==null)<div><small>Cost of sales</small><strong>{{ number_format($cost) }} AFN</strong></div><div><small>Gross profit</small><strong>{{ number_format($total-$cost) }} AFN</strong></div>@endif</div>
+<div class="table"><table><thead><tr><th>Receipt</th><th>Date</th><th>Staff</th><th class="num">Sale AFN</th><th>Action</th></tr></thead><tbody>@forelse($sales as $sale)<tr><td>SAL-{{ str_pad($sale->id,6,'0',STR_PAD_LEFT) }}</td><td>{{ $sale->sold }}</td><td>{{ $sale->name }}</td><td class="num">{{ number_format($sale->total) }}</td><td><a href="/sales/{{ $sale->id }}">Open receipt</a></td></tr>@empty<tr><td colspan="5">No sales in this period.</td></tr>@endforelse</tbody></table></div>@include('pages',['list'=>$sales])</section>@endsection

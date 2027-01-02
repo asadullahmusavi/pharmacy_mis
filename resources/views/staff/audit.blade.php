@@ -1,0 +1,4 @@
+@extends('layout',['title'=>'Access audit log'])
+@section('content')<section><h2>Administrative activity</h2><p class="helper">Read-only history of staff changes and print settings. No passwords or patient data are recorded here.</p><div class="table"><table><thead><tr><th>When / ID</th><th>Actor</th><th>Action / subject</th><th>Change details</th></tr></thead><tbody>
+@forelse($entries as $entry)<tr><td>{{ $entry->created_at }}<small>#{{ $entry->id }}</small></td><td>{{ $entry->actor ?: 'Local administrator' }}</td><td>{{ $entry->action }}<small>{{ $entry->subject }}</small></td><td><details><summary>View metadata</summary><pre class="audit-json">{{ json_encode(json_decode($entry->details),JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE) }}</pre></details></td></tr>@empty<tr><td colspan="4">No administrative changes recorded.</td></tr>@endforelse
+</tbody></table></div>@include('pages',['list'=>$entries])</section>@endsection

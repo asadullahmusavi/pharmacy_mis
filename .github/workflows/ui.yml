@@ -10,7 +10,6 @@ concurrency:
   cancel-in-progress: true
 jobs:
   browser:
-    # Match the pinned browser tool's supported OS rather than a moving latest image.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -38,12 +37,9 @@ jobs:
           composer install --no-interaction --prefer-dist --no-progress
           npm install --prefix "$RUNNER_TEMP/pharmacy-ui-tools" --no-package-lock --no-save playwright@1.57.0
           "$RUNNER_TEMP/pharmacy-ui-tools/node_modules/.bin/playwright" install --with-deps chromium
-      - name: Syntax and isolated UI fixtures
+      - name: Syntax and isolated fixtures
         run: |
-          node --check public/workspace.js
-          node --check public/erp.js
-          node --check tests/ui.cjs
-          php -l tests/ui-fixture.php
+          for file in public/*.js tests/*.cjs; do node --check "$file"; done
           php tests/ui-fixture.php
           php artisan view:cache
           find storage/framework/views -name '*.php' -print0 | xargs -0 -n1 php -l
@@ -54,8 +50,11 @@ jobs:
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
           curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:5000/login > /dev/null
-          PLAYWRIGHT_MODULE="$RUNNER_TEMP/pharmacy-ui-tools/node_modules/playwright" node tests/ui.cjs 2>&1 | tee ui-artifacts/tests.log
+          export PLAYWRIGHT_MODULE="$RUNNER_TEMP/pharmacy-ui-tools/node_modules/playwright"
+          node tests/ui.cjs 2>&1 | tee ui-artifacts/tests.log
           grep -F 'PASS UI browser suite complete:' ui-artifacts/tests.log
+          node tests/controls.cjs 2>&1 | tee ui-artifacts/controls.log
+          grep -F 'PASS controls browser suite complete:' ui-artifacts/controls.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

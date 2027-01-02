@@ -1,0 +1,62 @@
+<?php
+
+namespace App\Services;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+
+/** Explicit allow-list. User restrictions may remove rights, never add rights. */
+class Access
+{
+    public const LABELS = [
+        'sales.create'=>'Create cash sales', 'sales.view'=>'View own sales and receipts',
+        'sales.all'=>'View all staff sales', 'sales.profit'=>'View cost and gross profit',
+        'inventory.view'=>'View products and usable stock', 'inventory.manage'=>'Create products and edit prices/policy',
+        'stock.view'=>'View batches and stock valuation', 'stock.withdraw'=>'Withdraw stock with a reason',
+        'stock.write_down'=>'Reduce inventory carrying value',
+        'purchases.view'=>'View supplier invoices', 'purchases.create'=>'Receive supplier invoices',
+        'purchases.pay'=>'Pay supplier invoices', 'suppliers.view'=>'View suppliers', 'suppliers.manage'=>'Create suppliers',
+        'finance.view'=>'View financial reports', 'finance.cash'=>'Record cash movements', 'finance.close'=>'Close reviewed periods',
+        'prescriptions.manage'=>'Verify and view dispensing copies', 'documents.print'=>'Open formatted print documents',
+        'users.manage'=>'Manage staff and permissions', 'settings.manage'=>'Manage pharmacy print identity', 'audit.view'=>'View access audit log',
+    ];
+    public const ROLES = ['manager'=>'Manager', 'pharmacist'=>'Pharmacist', 'accountant'=>'Accountant', 'cashier'=>'Cashier'];
+
+    public static function defaults(string $role): array
+    {
+        return match ($role) {
+            'manager' => array_keys(self::LABELS),
+            'cashier' => ['sales.create','sales.view','inventory.view','documents.print'],
+            'pharmacist' => ['sales.create','sales.view','inventory.view','inventory.manage','stock.view','stock.withdraw',
+                'purchases.view','purchases.create','suppliers.view','suppliers.manage','prescriptions.manage','documents.print'],
+            'accountant' => ['sales.view','sales.all','sales.profit','inventory.view','stock.view','stock.write_down',
+                'purchases.view','purchases.pay','suppliers.view','finance.view','finance.cash','documents.print'],
+            default => [],
+        };
+    }
+
+    public static function permits(User $user, string $permission): bool
+    {
+        if (! $user->is_active || ! array_key_exists($permission, self::LABELS)) return false;
+        $granted = array_diff(self::defaults($user->profile()), $user->denied_permissions ?? []);
+        $dependencies = [
+            'sales.create'=>['sales.view','inventory.view'], 'sales.all'=>['sales.view'], 'sales.profit'=>['sales.view','sales.all'],
+            'inventory.manage'=>['inventory.view'], 'stock.view'=>['inventory.view'], 'stock.withdraw'=>['stock.view'],
+            'stock.write_down'=>['stock.view'], 'purchases.create'=>['purchases.view','inventory.view','suppliers.view'],
+            'purchases.pay'=>['purchases.view'], 'suppliers.manage'=>['suppliers.view'],
+            'finance.cash'=>['finance.view'], 'finance.close'=>['finance.view'], 'prescriptions.manage'=>['sales.view'],
+        ];
+        if (! in_array($permission, $granted, true)) return false;
+        foreach ($dependencies[$permission] ?? [] as $dependency) {
+            if (! self::permits($user, $dependency)) return false;
+        }
+        return true;
+    }
+
+    public static function audit(?User $actor, ?int $subject, string $action, array $details): void
+    {
+        // Callers pass only an explicit safe metadata allow-list, never request bodies/passwords.
+        DB::table('access_audits')->insert(['actor_id'=>$actor?->id, 'subject_id'=>$subject,
+            'action'=>$action, 'details'=>json_encode($details, JSON_THROW_ON_ERROR), 'created_at'=>now()]);
+    }
+}
