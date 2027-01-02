@@ -1,0 +1,22 @@
+name: Pharmacy operations verification
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/operations.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Snapshot tracked source for implementation verification
+        run: git archive --format=zip --output=pharmacy-source.zip HEAD
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pharmacy-operations-source
+          path: pharmacy-source.zip
+          retention-days: 1
