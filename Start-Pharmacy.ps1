@@ -1,4 +1,4 @@
-param([switch]$Demo)
+param([switch]$Demo, [ValidateRange(1024,65535)][int]$Port = 5000)
 $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 function Invoke-PharmacyCommand {
@@ -6,10 +6,12 @@ function Invoke-PharmacyCommand {
     & $Program @Arguments
     if ($LASTEXITCODE -ne 0) { throw "$Program failed. Check the message above." }
 }
-foreach ($program in @('git','php')) {
-    Get-Command $program -ErrorAction Stop | Out-Null
-}
+foreach ($program in @('git','php')) { Get-Command $program -ErrorAction Stop | Out-Null }
 if ((git branch --show-current) -ne 'main') { throw 'Please select main first.' }
+$listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+if ($listeners | Where-Object { $_.Port -eq $Port }) {
+    throw "Port $Port is already occupied. Stop the relevant server yourself; no process was killed."
+}
 $install = @('install','--no-interaction','--prefer-dist','--optimize-autoloader')
 if (Get-Command composer -CommandType Application -ErrorAction SilentlyContinue) {
     Invoke-PharmacyCommand composer $install
@@ -24,9 +26,7 @@ if (Get-Command composer -CommandType Application -ErrorAction SilentlyContinue)
         $temp = Join-Path $tools ([IO.Path]::GetRandomFileName())
         try {
             Invoke-WebRequest -UseBasicParsing -Uri 'https://getcomposer.org/download/2.11.4/composer.phar' -OutFile $temp
-            if ((Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash -ne $digest) {
-                throw 'Composer checksum failed. Download discarded.'
-            }
+            if ((Get-FileHash -LiteralPath $temp -Algorithm SHA256).Hash -ne $digest) { throw 'Composer checksum failed. Download discarded.' }
             Move-Item -LiteralPath $temp -Destination $phar -Force
         } finally {
             if (Test-Path -LiteralPath $temp) { Remove-Item -LiteralPath $temp }
@@ -34,22 +34,22 @@ if (Get-Command composer -CommandType Application -ErrorAction SilentlyContinue)
     }
     Invoke-PharmacyCommand php (@($phar) + $install)
 }
-if (!(Test-Path .env)) {
-    Invoke-PharmacyCommand php @('setup/database.php')
-}
+if (!(Test-Path .env)) { Invoke-PharmacyCommand php @('setup/database.php') }
+$env:APP_URL = "http://127.0.0.1:$Port"
 Invoke-PharmacyCommand php @('artisan','config:clear')
 $key = php setup/status.php
 if ($LASTEXITCODE -ne 0) { throw 'Check the .env configuration.' }
 if ($key -eq 'missing') { Invoke-PharmacyCommand php @('artisan','key:generate') }
+Write-Warning 'Before upgrading a live register, preserve a verified database backup and its matching .env. Existing data is not reset.'
+Invoke-PharmacyCommand php @('artisan','down','--retry=30')
 Invoke-PharmacyCommand php @('artisan','migrate','--force')
 $manager = php setup/status.php --manager
-if ($LASTEXITCODE -ne 0) { throw 'Cannot check accounts.' }
+if ($LASTEXITCODE -ne 0) { throw 'Cannot check accounts. Application remains in maintenance mode.' }
 if ($manager -eq 'missing') {
     Invoke-PharmacyCommand php @('setup/status.php','--create-manager')
-    if ($Demo) {
-        Invoke-PharmacyCommand php @('artisan','db:seed','--no-interaction')
-    }
+    if ($Demo) { Invoke-PharmacyCommand php @('artisan','db:seed','--no-interaction') }
 }
-Invoke-PharmacyCommand php @('artisan','view:clear')
-Write-Host 'Open http://127.0.0.1:8085 in your browser. Press Ctrl+C to stop.'
-Invoke-PharmacyCommand php @('artisan','serve','--no-reload','--host=127.0.0.1','--port=8085')
+Invoke-PharmacyCommand php @('artisan','view:cache')
+Invoke-PharmacyCommand php @('artisan','up')
+Write-Host "Open http://127.0.0.1:$Port in your browser. Press Ctrl+C to stop."
+Invoke-PharmacyCommand php @('artisan','serve','--no-reload','--host=127.0.0.1',"--port=$Port")

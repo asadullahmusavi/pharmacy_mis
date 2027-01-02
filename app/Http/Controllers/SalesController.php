@@ -26,8 +26,7 @@ class SalesController
         $days = collect(range($period - 1, 0))->map(fn ($n) => today()->subDays($n));
         $chart = SalesChart::series($days, $daily);
         $sales = $this->sales()->limit(6)->get();
-
-        return view('dashboard', compact('chart','plan', 'period', 'products', 'low', 'alerts', 'daily', 'days', 'sales'));
+        return view('dashboard', compact('chart', 'plan', 'period', 'products', 'low', 'alerts', 'daily', 'days', 'sales'));
     }
 
     public function pos()
@@ -43,7 +42,6 @@ class SalesController
             'items' => 'required|array|min:1|max:100', 'items.*.id' => 'required|integer|distinct|min:1',
             'items.*.qty' => 'required|integer|between:1,10000',
         ]);
-
         return redirect('/sales/'.$checkout->sell($request->user(), $data));
     }
 
@@ -58,13 +56,15 @@ class SalesController
         $request->validate(['from' => 'nullable|date_format:Y-m-d', 'to' => 'nullable|date_format:Y-m-d']);
         $from = $request->from ?: today()->startOfMonth()->toDateString();
         $to = $request->to ?: today()->toDateString();
+        if ($from > $to) {
+            \App\Services\Erp::reject('The start date must not follow the end date.');
+        }
         $query = $this->sales()->whereBetween('sold', [$from, $to.' 23:59:59']);
         $total = $query->sum('total');
         $sales = $query->paginate(30)->withQueryString();
         $cost = DB::table('lines as l')->join('batches as b', 'b.id', '=', 'l.batch_id')
             ->join('sales as s', 's.id', '=', 'l.sale_id')->whereBetween('sold', [$from, $to.' 23:59:59'])
-            ->sum(DB::raw('b.cost * l.qty'));
-
+            ->sum(DB::raw('COALESCE(l.cogs, b.cost * l.qty)'));
         return view('history', compact('sales', 'from', 'to', 'cost', 'total'));
     }
 
@@ -75,9 +75,7 @@ class SalesController
         $lines = DB::table('lines as l')->join('batches as b', 'b.id', '=', 'l.batch_id')
             ->join('products as p', 'p.id', '=', 'b.product_id')->join('units as u', 'u.id', '=', 'p.unit_id')->where('sale_id', $id)
             ->select('p.name', 'u.label as unit', 'l.price', 'l.qty', 'b.lot', 'b.expiry')->get();
-
         $rx = auth()->user()->manager() ? DB::table('prescriptions')->where('sale_id', $id)->first() : null;
-
-        return view('receipt', compact('sale','lines','rx'));
+        return view('receipt', compact('sale', 'lines', 'rx'));
     }
 }

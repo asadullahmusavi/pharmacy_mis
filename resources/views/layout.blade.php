@@ -14,7 +14,7 @@
     $manager=auth()->user()->manager();
     $groups=[
         'Workspace'=>['/' => ['Overview','layout-dashboard'],'/pos'=>['Point of sale','shopping-cart'],'/sales'=>['Sales reports','chart-no-axes-combined']],
-        'Management'=>['/inventory'=>['Inventory','boxes'],'/stock'=>['Stock entries','package-plus'],'/suppliers'=>['Suppliers','truck'],'/prescriptions'=>['Prescriptions','clipboard-list']]
+        'Management'=>['/inventory'=>['Inventory','boxes'],'/stock'=>['Stock entries','package-plus'],'/stock-ledger'=>['Stock ledger','boxes'],'/purchases'=>['Purchases','truck'],'/finance'=>['Finance','chart-no-axes-combined'],'/suppliers'=>['Suppliers','truck'],'/prescriptions'=>['Prescriptions','clipboard-list']]
     ];
     $initials=collect(explode(' ',auth()->user()->name))->filter()->take(2)->map(fn($n)=>mb_strtoupper(mb_substr($n,0,1)))->implode('');
 @endphp
@@ -25,7 +25,7 @@
 @foreach($groups as $group=>$links)
 <small>{{ $group }}</small>
 @foreach($links as $url=>[$label,$icon])
-@continue(!$manager && in_array($url,['/stock','/suppliers','/prescriptions']))
+@continue(!$manager && in_array($url,['/stock','/stock-ledger','/purchases','/finance','/suppliers','/prescriptions']))
 <a href="{{ $url }}" @if(('/'.request()->segment(1)) === $url) aria-current="page" @endif><x-icon :name="$icon"/>{{ $label }}</a>
 @endforeach
 @endforeach

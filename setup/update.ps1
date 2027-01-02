@@ -1,15 +1,23 @@
+param([string]$ProjectPath = 'D:\pharmacy_mis', [ValidateRange(1024,65535)][int]$Port = 5000)
 $ErrorActionPreference = 'Stop'
-$folder = 'D:\pharmacy_mis'
 $repo = 'https://github.com/asadullahmusavi/pharmacy_mis.git'
-if (!(Test-Path $folder)) {
-    git clone --branch main --single-branch $repo $folder
+Get-Command git -ErrorAction Stop | Out-Null
+if (!(Test-Path -LiteralPath $ProjectPath)) {
+    git clone --branch main --single-branch $repo $ProjectPath
     if ($LASTEXITCODE -ne 0) { throw 'Clone failed.' }
 }
-Set-Location $folder
-if (!(Test-Path .git) -or (git remote get-url origin) -ne $repo -or (git branch --show-current) -ne 'main') {
-    throw 'Check the folder, repository origin and main branch.'
+Set-Location -LiteralPath $ProjectPath
+$origin = git remote get-url origin
+if ($LASTEXITCODE -ne 0 -or $origin -notmatch '^(https://github\.com/|git@github\.com:)asadullahmusavi/pharmacy_mis(\.git)?$') {
+    throw 'This folder is not the expected Pharmacy MIS repository.'
 }
-if (git status --porcelain) { throw 'Save your local changes first.' }
-git pull --ff-only origin main
-if ($LASTEXITCODE -ne 0) { throw 'Update failed.' }
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-Pharmacy.ps1
+if ((git branch --show-current) -ne 'main') { throw 'Select main first; no branch was changed.' }
+$dirty = git status --porcelain
+if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Save your local changes first. Nothing was reset or stashed.' }
+git fetch origin main
+if ($LASTEXITCODE -ne 0) { throw 'Fetch failed.' }
+git merge --ff-only origin/main
+if ($LASTEXITCODE -ne 0) { throw 'Fast-forward update failed. Resolve local commits without force-resetting.' }
+if ((git rev-parse HEAD) -ne (git rev-parse origin/main)) { throw 'Local main has additional commits. Review them before updating the database.' }
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Start-Pharmacy.ps1 -Port $Port
+if ($LASTEXITCODE -ne 0) { throw 'Pharmacy startup failed. Review the preceding error.' }

@@ -3,10 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Services\Catalog;
-use Illuminate\Database\UniqueConstraintViolationException;
+use App\Services\Erp;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class InventoryController
 {
@@ -38,22 +37,20 @@ class InventoryController
             unset($data['unit']);
             DB::table('products')->insert($data);
         });
-
         return back()->with('status', 'Product added. Receive a batch to make it available.');
     }
 
     public function price(Request $request, int $id)
     {
         $this->manager();
+        abort_unless(DB::table('products')->where('id', $id)->exists(), 404);
         DB::table('products')->where('id', $id)->update($request->validate($this->prices()));
-
         return back()->with('status', 'Product updated.');
     }
 
     public function suppliers()
     {
         $this->manager();
-
         return view('suppliers', ['suppliers' => DB::table('suppliers')->orderBy('name')->get()]);
     }
 
@@ -64,14 +61,12 @@ class InventoryController
             'name' => 'required|string|max:100|unique:suppliers', 'city' => 'required|string|max:80',
             'phone' => ['nullable', 'regex:/^(?:\+93|0)[2-7][0-9]{8}$/'],
         ]));
-
         return back()->with('status', 'Supplier added.');
     }
 
     public function stock()
     {
         $this->manager();
-
         return view('stock', [
             'products' => Catalog::products(), 'suppliers' => DB::table('suppliers')->orderBy('name')->get(),
             'batches' => Catalog::batches()->paginate(50),
@@ -85,35 +80,23 @@ class InventoryController
     {
         $this->manager();
         $data = $request->validate([
-            'supplier_id' => 'required|integer|exists:suppliers,id', 'product_id' => 'required|integer|exists:products,id',
-            'invoice' => 'required|string|max:60', 'lot' => 'required|string|max:60',
-            'expiry' => 'required|date_format:Y-m-d|after:today', 'cost' => 'required|integer|between:0,1000000',
-            'received' => 'required|integer|between:1,1000000',
+            'token' => 'required|uuid', 'supplier_id' => 'required|integer|exists:suppliers,id',
+            'product_id' => 'required|integer|exists:products,id', 'invoice' => 'required|string|max:60',
+            'lot' => 'required|string|max:60', 'expiry' => 'required|date_format:Y-m-d|after:today',
+            'cost' => 'required|integer|between:0,1000000', 'received' => 'required|integer|between:1,1000000',
         ]);
-        try {
-            DB::table('batches')->insert($data + [
-                'stock' => $data['received'], 'arrived' => now(), 'user_id' => auth()->id(),
-            ]);
-        } catch (UniqueConstraintViolationException $e) {
-            return back()->withInput()->withErrors(['invoice' => 'This invoice line was already received.']);
-        }
-
-        return back()->with('status', 'Stock received.');
+        Erp::purchase($request->user(), [
+            'token' => $data['token'], 'supplier_id' => $data['supplier_id'], 'invoice' => $data['invoice'],
+            'due_date' => today()->addDays(30)->toDateString(), 'paid' => 0, 'freight' => 0,
+            'lines' => [['product_id' => $data['product_id'], 'lot' => $data['lot'], 'expiry' => $data['expiry'],
+                'cost' => $data['cost'], 'qty' => $data['received'], 'discount' => 0]],
+        ]);
+        return back()->with('status', 'Stock and supplier payable posted. Record payment in Purchases.');
     }
 
     public function withdraw(Request $request)
     {
-        $this->manager();
-        $data = $request->validate(['batch_id' => 'required|integer', 'qty' => 'required|integer|min:1',
-            'reason' => 'required|string|min:3|max:150']);
-        DB::transaction(function () use ($data) {
-            $batch = DB::table('batches')->where('id', $data['batch_id'])->where('stock', '>=', $data['qty']);
-            if (! $batch->decrement('stock', $data['qty'])) {
-                throw ValidationException::withMessages(['qty' => 'Check the remaining quantity.']);
-            }
-            DB::table('withdrawals')->insert($data + ['user_id' => auth()->id(), 'removed' => now()]);
-        });
-
-        return back()->with('status', 'Withdrawal recorded.');
+        Erp::withdraw($request->user(), $request->all());
+        return back()->with('status', 'Withdrawal and inventory loss posted.');
     }
 }
