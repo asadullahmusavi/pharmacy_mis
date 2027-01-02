@@ -10,7 +10,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    # Match the pinned browser tool's supported OS rather than a moving latest image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
       run:
