@@ -3,6 +3,7 @@
 use App\Models\User;
 use App\Services\Catalog;
 use App\Services\Checkout;
+use App\Services\Erp;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Facades\Artisan;
@@ -43,7 +44,6 @@ function rejects(Closure $action, string $label): void
         $action();
     } catch (ValidationException $e) {
         verify(true, $label);
-
         return;
     }
     throw new RuntimeException($label);
@@ -56,11 +56,15 @@ foreach (['manager', 'cashier'] as $role) {
 $service = app(Checkout::class);
 $manager = $users['manager'];
 $cashier = $users['cashier'];
-$batch = (array) DB::table('batches')->where('product_id', 1)->first();
-unset($batch['id']);
-$first = DB::table('batches')->insertGetId(array_replace($batch, [
-    'lot' => 'First', 'expiry' => today()->addDay(), 'stock' => 1, 'received' => 1,
-]));
+$batch = DB::table('batches')->where('product_id', 1)->first();
+// Fixtures must use the same atomic receipt path after the ERP has started.
+$receipt = Erp::purchase($manager, [
+    'token' => (string) Str::uuid(), 'supplier_id' => $batch->supplier_id, 'invoice' => 'TEST-EARLY-LOT',
+    'due_date' => today()->addDays(30)->toDateString(), 'paid' => 0, 'freight' => 0,
+    'lines' => [['product_id' => 1, 'lot' => 'First', 'expiry' => today()->addDay()->toDateString(),
+        'cost' => $batch->cost, 'qty' => 1, 'discount' => 0]],
+]);
+$first = DB::table('batches')->where('purchase_id', $receipt)->value('id');
 $start = DB::table('batches')->sum('stock');
 $cart = ['token' => Str::uuid()->toString(), 'items' => [['id' => 1, 'qty' => 2]], 'expected' => 50, 'paid' => 50];
 rejects(fn () => $service->sell($cashier, array_replace($cart, ['paid' => 49])), 'underpayment');

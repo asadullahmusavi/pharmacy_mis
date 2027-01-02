@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Services\Catalog;
 use App\Services\Checkout;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -13,8 +14,8 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        if (DB::table('products')->exists() || DB::table('suppliers')->exists()) {
-            throw new \RuntimeException('Demo requires an empty catalog.');
+        if (DB::table('products')->exists() || DB::table('suppliers')->exists() || DB::table('journals')->exists()) {
+            throw new \RuntimeException('Demo requires an empty catalog and ledger.');
         }
         $user = User::where('role', 'manager')->firstOrFail();
         DB::transaction(function () use ($user) {
@@ -34,7 +35,7 @@ class DatabaseSeeder extends Seeder
                 ['Examination gloves', 'Pair', 10, 190, 560],
                 ['Hand sanitiser 100 ml', 'Bottle', 65, 12, -2],
             ] as $i => $row) {
-                [$name,$unit,$price,$qty,$days] = $row;
+                [$name, $unit, $price, $qty, $days] = $row;
                 $id = DB::table('products')->insertGetId(compact('name', 'price') + [
                     'unit_id' => Catalog::unitId($unit),
                     'sku' => 'AF-'.(1001 + $i), 'minimum' => 15, 'restricted' => $row[5] ?? false,
@@ -47,17 +48,25 @@ class DatabaseSeeder extends Seeder
                     'expiry' => today()->addDays($days),
                 ]);
             }
-            foreach ([2, 5, 3, 7, 4, 6, 5] as $day => $count) {
-                for ($n = 0; $n < $count; $n++) {
-                    $i = ($day + $n) % 4;
-                    $qty = ($n % 3) + 1;
-                    $paid = [25, 15, 40, 260][$i] * $qty;
-                    $sale = app(Checkout::class)->sell($user, [
-                        'token' => Str::uuid()->toString(), 'items' => [['id' => $ids[$i], 'qty' => $qty]],
-                        'expected' => $paid, 'paid' => $paid,
-                    ]);
-                    DB::table('sales')->where('id', $sale)->update(['sold' => now()->subDays(6 - $day)->startOfDay()->addSeconds($n)]);
+            // Disposable demo only: freeze the clock so documents, movements and
+            // journals share the same dates. Never rewrite dates of posted rows.
+            $clock = now();
+            $previousClock = Carbon::getTestNow();
+            try {
+                foreach ([2, 5, 3, 7, 4, 6, 5] as $day => $count) {
+                    for ($n = 0; $n < $count; $n++) {
+                        Carbon::setTestNow($clock->copy()->subDays(6 - $day)->startOfDay()->addSeconds($n));
+                        $i = ($day + $n) % 4;
+                        $qty = ($n % 3) + 1;
+                        $paid = [25, 15, 40, 260][$i] * $qty;
+                        app(Checkout::class)->sell($user, [
+                            'token' => Str::uuid()->toString(), 'items' => [['id' => $ids[$i], 'qty' => $qty]],
+                            'expected' => $paid, 'paid' => $paid,
+                        ]);
+                    }
                 }
+            } finally {
+                Carbon::setTestNow($previousClock);
             }
         });
     }
