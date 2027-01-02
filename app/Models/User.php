@@ -13,7 +13,8 @@ class User extends Authenticatable
     protected $casts = ['password'=>'hashed', 'is_active'=>'boolean', 'access_version'=>'integer',
         'denied_permissions'=>'array', 'notifications_checked_at'=>'datetime', 'notification_cursor'=>'integer'];
 
-    public function profile(): string { return $this->access_profile ?: $this->role; }
+    // New, unsaved accounts have no role yet and must default to no permissions.
+    public function profile(): string { return $this->access_profile ?: ($this->role ?? ''); }
     public function manager(): bool { return $this->is_active && $this->profile() === 'manager'; }
     public function allows(string $permission): bool { return Access::permits($this, $permission); }
     public function requirePermission(string $permission): void { abort_unless($this->allows($permission), 403, 'You do not have permission for this action.'); }
