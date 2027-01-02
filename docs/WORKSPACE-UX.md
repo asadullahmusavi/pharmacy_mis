@@ -1,35 +1,33 @@
-# Prescription workspace and template studio
+# Simple prescriptions and lightweight Template Studio
 
-## Workflow improvements
+## Prescriptions
 
-The prescription register shows all accessible copies, copies needing details, and saved/locked copies. Counts and results use the same staff permission scope. Search accepts a non-identifying original reference, `RX-000012`, `Bill 12` or a numeric copy/bill ID. Percent, underscore and exclamation marks are literal characters, not search wildcards. Filters persist across pagination. Patient names, prescribers and clinical fields are not decrypted for search or totals.
+The entry screen now starts with only the original doctor name, original issue date and dispensed medicine directions. The visit code is prepared automatically. Patient/clinical details and print-layout/code settings use collapsed native disclosures. A single primary Save & print action opens the print view; Save copy remains available without printing. The old four-step navigation and separate completion meter are removed.
 
-The entry page retains its original server validation and verification workflow. Four step links, a completion meter and per-medicine inclusion/count indicators help review the form. A completion indicator does not validate a diagnosis, dose or original prescription. Blank medicine directions remain excluded; changing entries clears the original confirmation. Existing encrypted records, immutable copies and saved template snapshots are unchanged.
+The issue date, prescriber and directions are never guessed. Original verification, encryption, permission checks, immutable saved copies and print snapshots remain unchanged. Directions left blank are excluded. Changing entries clears confirmation. Errors reveal the relevant collapsed group without clearing valid input, including ordinary HTML POST errors with JavaScript disabled. Review contents are built when the review is opened, not on every keystroke while it is closed.
 
-Template studio is available directly in authorized managers' navigation. Five existing bilingual presets remain available. The saved library adds active/archived counts, name search, status filters and 24-per-page pagination. Built-in styles are layout inspiration, not authorization to impersonate any practitioner or clinic.
+The register still supports staff-scoped totals, literal reference/copy-ID/bill searches, status filters and pagination. Only use non-identifying references. Attaching a copy to an existing sale does not resell medicines or deduct stock again.
 
-The editor separates preview from saving. Design edits immediately mark the previous preview stale and invalidate in-flight older responses. Preview requests have a timeout and actionable errors. A login redirect, JSON response or HTML page without the preview document marker cannot be installed into the preview frame. Password and identity-confirmation fields never enter preview requests. If the session expires, sign in using the recovery link in another tab, then select Refresh preview. Only the CSRF token is refreshed; the unsaved design and optimistic version are retained. Saving stays blocked while a known expired session awaits recovery. Leaving an edited template triggers the browser's unsaved-change warning, except on intentional submission.
+## Template Studio
 
-There is no localStorage/sessionStorage draft. Closing the browser, discarding the warning, crashes or forcibly refreshing can lose unsaved entries. A preview is not a saved revision. Template changes still require manager authorization/password and cannot overwrite a newer revision silently.
+Saved templates appear first, with compact status filters and search. Five starting styles remain available under Start with another style. Create template opens the prepared Classic style directly. No large stationery cards or automatic print previews occupy the library.
 
-## Update and run on Windows
+The editor is a single compact form. Basic identity, style and paper settings are visible. More design options contains collapsed groups for qualifications, fonts/colours, layout/logo, contact footer and availability. Manager confirmation/password and Save template remain visible. Server errors open the appropriate section. Existing active/archived/default behaviour, version locking and saved-copy snapshots are unchanged.
 
-Stop the previous local server using Ctrl+C. Back up the database and matching `.env` privately before any live upgrade. Do not regenerate an existing APP_KEY: existing clinical records depend on it.
+Preview design explicitly opens a bounded dialog. **There is no preview HTTP request or iframe on editor load or while typing.** An iframe is created only after a valid preview response. Closing the dialog, including Escape, aborts the request and removes the embedded browsing context, stopping its scripts and print-layout work. A late response cannot recreate a closed preview. The dialog restores keyboard focus; it does not save anything.
 
-From your existing project folder:
+Preview requests have a timeout and reject login pages, malformed responses and unexpected document markers. Credentials are excluded. After session expiry, sign in in another tab and use Refresh preview; only the CSRF token changes, not the draft or optimistic version. A known expired session blocks saving until recovery. The browser warns before abandoning edited designs. No localStorage or sessionStorage draft is created; closing/crashing/discarding the warning can still lose unsaved work.
+
+Without JavaScript, the form can still be saved; use Print saved pad afterward. Custom/local printing fonts must be installed appropriately; preview warns about substitutions. The real print renderer and multipage text-conservation checks are unchanged.
+
+## Verification and Windows update
+
+The existing five Actions workflows remain enabled. Prescription tests cover essential-fields-first entry, collapsed errors, saves, duplicate-submit prevention, access control, Unicode, and no-JavaScript behaviour. Template tests retain bilingual font, A4/A5, multipage-text and snapshot checks. Workspace tests add zero initial/typing preview requests, explicit preview, iframe disposal, stale-response rejection, session recovery, collapsed validation, no-JavaScript template saving and responsive 320/390/768px checks. Test fixtures are synthetic and isolated; never run fixture scripts against a live database.
+
+Stop the local server with Ctrl+C, start MySQL and privately back up the database plus matching .env. Do not regenerate APP_KEY. From the project folder:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\setup\update.ps1 -ProjectPath (Get-Location).Path -Port 5000
 ```
 
-The updater defaults to its own repository location, verifies origin/main and a clean working tree, rejects an occupied port before replacing files, and only fast-forwards. It never resets changes or terminates unrelated processes. Startup checks PHP 8.2+ and required extensions before dependencies or database changes. GD remains optional for startup but necessary for logo uploads. Start MySQL first. Existing setup, credentials and manager accounts are preserved. These scripts do not create backups for you.
-
-Open `http://127.0.0.1:5000`. This is a loopback development server, not production deployment.
-
-## Verification
-
-`php tests/workspace-quality.php` imports the existing isolated prescription/ERP test chain, then checks access-scoped counts, reference and ID searching, literal wildcard escaping, draft/verified filters, active/archived filters, rejected malformed queries, pagination and no-store headers. The inherited guard uses in-memory SQLite by default; never change it to use a live database.
-
-`tests/workspace-quality.cjs` uses Playwright and the strictly guarded fictional `tests/ui-fixture.php` database. It checks manager navigation, preview credential exclusion, simulated session expiry and recovery, malformed/login HTML rejection, unsaved warnings, successful template and prescription saves, live medicine/readiness feedback, server-rendered filtering with JavaScript disabled, and 320/390/768-pixel layouts. Screenshots and logs are uploaded by the Workspace quality verification workflow. Existing ERP, UI, prescription and multi-page A4/A5 template test workflows remain in place.
-
-The Windows scripts are syntax-parsed in the ERP workflow; Windows device configuration, MySQL credentials, actual installed printer fonts and physical printer output still need checking on the deployment PC. Automated checks do not establish clinical, accounting, privacy or regulatory certification.
+Open http://127.0.0.1:5000 after startup. The updater fast-forwards main only and preserves local changes by refusing a dirty tree. It does not create backups or terminate unrelated processes. Windows configuration, database credentials and physical printer output still require verification on the actual PC. Automated tests are not a guarantee of clinical or regulatory compliance.

@@ -12,7 +12,8 @@
     let busy=false,dirty=false,locked=directions.length===0,needsToken=false,errors={};
     form.noValidate=true;
     const target=key=>fields.get(key)||(key==='directions'?directions[0]||document.getElementById('rx-directions'):key==='clinical'?clinical[0]:null);
-    const focus=field=>{if(!field)return;field.closest('details')?.setAttribute('open','');field.focus();field.scrollIntoView({block:'center',behavior:'auto'});};
+    const reveal=field=>{for(let parent=field?.parentElement;parent;parent=parent.parentElement){if(parent.tagName==='DETAILS')parent.open=true;}};
+    const focus=field=>{if(!field)return;reveal(field);field.focus();field.scrollIntoView({block:'center',behavior:'auto'});};
     const included=()=>directions.filter(field=>field.value.trim()!=='');
     function showErrors(messages,moveFocus=true,message='Your entries are still here. Correct these fields and check the confirmation again.') {
         errors=messages;fields.forEach(field=>field.removeAttribute('aria-invalid'));
@@ -22,9 +23,9 @@
             const field=target(key),texts=Array.isArray(values)?values.map(String):[String(values)];
             const inline=[...form.querySelectorAll('[data-rx-error-for]')].find(node=>node.dataset.rxErrorFor===key);
             if(inline){inline.textContent=texts.join(' ');inline.hidden=false;}
-            if(field)field.setAttribute('aria-invalid','true');
+            if(field){field.setAttribute('aria-invalid','true');reveal(field);}
             texts.forEach(text=>{const item=document.createElement('li');
-                if(field){const link=document.createElement('a');link.href='#'+field.id;link.textContent=text;link.addEventListener('click',event=>{event.preventDefault();focus(field);});item.append(link);}
+                if(field){const link=document.createElement('a');link.href='#'+field.id;link.textContent=text;item.append(link);}
                 else item.textContent=text;list.append(item);
             });
         });
@@ -48,8 +49,19 @@
     }
     function reflect(){
         const selected=included();document.getElementById('rx-item-count').textContent=selected.length+' of '+directions.length+' medicines included';
-        const required=['patient_code','prescriber','issued'].filter(key=>{const f=fields.get(key);return f.value.trim()&&f.validity.valid;}).length+Number(selected.length>0);
-        document.getElementById('rx-progress').textContent=(required===4?'Required entries are filled. Review against the original.':required+' of 4 required entries filled: patient code, prescriber, date and medicine directions.')+' '+selected.length+' of '+directions.length+' medicines will print; blank medicines are excluded.';
+        const missing=['prescriber','issued','patient_code'].filter(key=>{const f=fields.get(key);return !f.value.trim()||!f.validity.valid;}).map(key=>({prescriber:'doctor name',issued:'prescription date',patient_code:'patient code'})[key]);
+        if(!selected.length)missing.push('medicine directions');
+        const progress=document.getElementById('rx-progress');
+        progress.dataset.ready=String(missing.length===0);
+        progress.textContent=missing.length?'Still needed: '+missing.join(', ')+'.':'Details entered. Check the original, then save.';
+        document.getElementById('rx-code-display').textContent=form.elements.patient_code.value||'Code needs attention';
+        directions.forEach(input=>{
+            const article=input.closest('[data-rx-medicine]'),present=input.value.trim()!=='';
+            article.dataset.included=String(present);
+            article.querySelector('[data-medicine-state]').textContent=present?'Included on this copy':'Excluded while directions are blank';
+            article.querySelector('[data-character-count]').textContent=[...input.value].length+' / '+input.maxLength;
+        });
+        if(!document.getElementById('rx-review').open)return;
         const content=document.getElementById('rx-review-content');content.replaceChildren();
         const add=(label,value)=>{const row=document.createElement('div');row.className='rx-review-row';const title=document.createElement('b');title.textContent=label;const text=document.createElement('p');text.dir='auto';text.textContent=value||'Not entered';row.append(title,text);content.append(row);};
         ['patient_code','prescriber','issued'].forEach(key=>add(fields.get(key).dataset.rxLabel,fields.get(key).value));
@@ -62,6 +74,13 @@
     const code=document.getElementById('rx-use-code');code.hidden=false;
     code.addEventListener('click',()=>{form.elements.patient_code.value=form.dataset.suggestedCode;form.elements.patient_code.dispatchEvent(new Event('input',{bubbles:true}));focus(form.elements.patient_code);});
     document.getElementById('rx-review').hidden=false;
+    document.getElementById('rx-review').addEventListener('toggle',()=>{if(document.getElementById('rx-review').open)reflect();});
+    // Native disclosures remain usable without JavaScript. Open all ancestors for error links.
+    summary.addEventListener('click',event=>{
+        const link=event.target.closest('a[href^="#"]');
+        const field=link?document.getElementById(link.hash.slice(1)):null;
+        if(field){event.preventDefault();focus(field);}
+    });
     window.addEventListener('beforeunload',event=>{if(dirty||busy){event.preventDefault();event.returnValue='';}});
     function recovery(message,login=false){
         showErrors({_form:[message]},true,'Your entries remain here. Do not refresh or close this tab until you have checked the save status.');
@@ -72,7 +91,7 @@
         const messages=validate();if(Object.keys(messages).length){confirmed.checked=false;showErrors(messages);return;}
         const next=event.submitter?.value==='print'?'print':'view';
         busy=true;form.setAttribute('aria-busy','true');const original=[...form.elements].map(field=>[field,field.disabled]);
-        const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),25000);save.textContent='Saving…';
+        const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),25000);save.textContent='Saving…';if(printSave)printSave.textContent='Saving…';
         try{
             if(needsToken){
                 const fresh=await fetch(form.action,{credentials:'same-origin',cache:'no-store',signal:controller.signal,headers:{Accept:'text/html'}});
@@ -95,8 +114,9 @@
             if(destination.origin!==expected.origin||destination.pathname!==expected.pathname||!['','?print=1'].includes(destination.search)||destination.hash)throw new Error('Unexpected redirect');
             dirty=false;busy=false;location.assign(destination.href);
         }catch{recovery('The connection was interrupted or timed out. Saving may have completed; check the record before retrying.');}
-        finally{clearTimeout(timeout);busy=false;form.removeAttribute('aria-busy');original.forEach(([field,disabled])=>{field.disabled=disabled;});save.disabled=locked;save.textContent=locked?'Copy unavailable for editing':'Save verified copy';if(printSave)printSave.disabled=locked;}
+        finally{clearTimeout(timeout);busy=false;form.removeAttribute('aria-busy');original.forEach(([field,disabled])=>{field.disabled=disabled;});save.disabled=locked;save.textContent=locked?'Copy already saved':'Save copy';if(printSave){printSave.disabled=locked;printSave.textContent=locked?'Copy already saved':'Save & print';}}
     });
     try{errors=JSON.parse(summary.dataset.rxErrors||'{}');}catch{errors={};}
     reflect();if(Object.keys(errors).length){dirty=true;showErrors(errors);}
+    form.dataset.rxEnhanced='true';
 })();
