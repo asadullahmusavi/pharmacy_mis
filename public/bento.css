@@ -64,7 +64,7 @@
   .bento-intro { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:var(--gap); margin-bottom:var(--gap); }
   .bento-intro > section { margin:0; }
   .bento-welcome { position:relative; isolation:isolate; overflow:hidden; background:#173e32; color:#fff; padding:28px!important; }
-  .bento-welcome:after { content:""; position:absolute; z-index:-1; width:240px; height:240px; border:36px solid #ffffff06; border-radius:50%; inset:auto -95px -155px auto; pointer-events:none; }
+  .bento-welcome:after { content:""; position:absolute; z-index:-1; inset:0; border-radius:inherit; background:radial-gradient(circle at 100% 115%,transparent 80px,#ffffff06 81px 115px,transparent 116px); pointer-events:none; }
   .bento-welcome .eyebrow { color:#c4deb4; margin-bottom:14px; }
   .bento-welcome h2 { color:#fff; font-size:clamp(23px,2.2vw,30px); line-height:1.25; letter-spacing:-.045em; max-width:570px; }
   .bento-welcome p { color:#d2e0d7; font-size:13px; max-width:470px; margin:12px 0 23px; line-height:1.7; }
