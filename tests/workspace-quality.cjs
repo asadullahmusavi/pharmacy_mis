@@ -34,7 +34,7 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log('PASS '+label);checks++
   check(!(await page.locator('#rx-preview-frame').getAttribute('srcdoc')).includes('UI-test-only-2027!'),'password absent from preview document');
   check(await page.locator('#rx-design-state').textContent()==='Unsaved changes','preview does not mark changes saved');
   await shot('on-demand-preview-desktop');await page.keyboard.press('Escape');
-  await page.locator('#rx-preview-dialog').waitFor({state:'hidden'});
+  await page.locator('#rx-preview-dialog').waitFor({state:'hidden'});await page.locator('#rx-preview-frame').waitFor({state:'detached'});
   check(await page.locator('iframe').count()===0,'Escape destroys the preview browsing context');
   check(await page.locator('#rx-preview-button').evaluate(node=>node===document.activeElement),'closing preview restores keyboard focus');
   const before=await ui.form.locator('[name=name_en]').inputValue();
@@ -84,6 +84,7 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log('PASS '+label);checks++
   check(!(await page.locator('[name=confirmed]').isChecked()),'editing directions clears prior verification');
   check(await page.locator('#rx-review-content').textContent()==='','closed review is not rebuilt on every keystroke');
   await page.locator('#rx-review>summary').click();
+  await page.waitForFunction(()=>document.getElementById('rx-review-content').textContent.includes('Revised synthetic text only.'));
   check((await page.locator('#rx-review-content').textContent()).includes('Revised synthetic text only.'),'opening review renders the current entries');
   await shot('simple-prescription-desktop');
   await page.locator('[name=confirmed]').check();await page.getByRole('button',{name:'Save copy',exact:true}).click();await page.getByRole('heading',{name:'Verified dispensing copy',exact:true}).waitFor();
@@ -98,7 +99,7 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log('PASS '+label);checks++
    await ui.preview();await previewReady();
    check(await page.locator('#rx-preview-dialog').evaluate(node=>{const r=node.getBoundingClientRect();return r.width<=innerWidth&&r.height<=innerHeight;}),'preview is bounded at '+width+'px');await shot('preview-'+width);await ui.close();
   }
-  const noJS=await browser.newContext({javaScriptEnabled:false,storageState:await context.storageState()});
+  const noJS=await browser.newContext({javaScriptEnabled:false,storageState:await context.storageState(),reducedMotion:'reduce'});
   const plain=await noJS.newPage();await plain.goto(base+'/prescriptions?q=QUALITY-COPY_%25!&status=verified');check(await plain.locator('tr[data-copy-status=verified]').count()===1,'prescription filtering works without JavaScript');
   await plain.goto(base+'/prescription-templates/create?preset=classic');
   check(await plain.locator('iframe').count()===0&&await plain.locator('#rx-preview-button').isHidden(),'no-JavaScript editor has no dead preview control');

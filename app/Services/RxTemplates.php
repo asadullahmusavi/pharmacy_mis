@@ -87,7 +87,7 @@ class RxTemplates
     public static function design(object $row): array { return json_decode($row->design,true,512,JSON_THROW_ON_ERROR); }
     public static function available() { return DB::table('prescription_templates')->where('is_active',true)->orderByDesc('is_default')->orderBy('name')->get(); }
 
-    public static function save(User $actor,array $input,?int $id=null,UploadedFile $logo=null): int
+    public static function save(User $actor,array $input,?int $id=null,?UploadedFile $logo=null): int
     {
         $actor->requirePermission('settings.manage');
         $meta=Validator::make($input,['name'=>'required|string|max:100','version'=>'required|integer|min:0',
