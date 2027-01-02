@@ -65,6 +65,7 @@ jobs:
       - name: Compile views and inspect routes
         run: |
           php artisan view:cache
+          find storage/framework/views -name '*.php' -print0 | xargs -0 -n1 php -l
           php artisan route:list
       - name: Parse PowerShell launchers
         shell: pwsh

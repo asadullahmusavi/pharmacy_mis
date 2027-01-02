@@ -9,7 +9,8 @@
 </tbody></table></div>@include('pages', ['list' => $movements])</section>
 <section><h2>Inventory write-down</h2><p>Enter the estimated TOTAL recoverable selling value after necessary selling costs, not a unit price. This lowers carrying value without changing units. Use Stock entries → Withdraw to remove expired, damaged or recalled quantities. Upward reversals require accountant review and are not implemented here.</p>
 <form method="post" action="/stock-ledger/write-down" class="fields">@csrf<input type="hidden" name="token" value="{{ (string) Illuminate\Support\Str::uuid() }}">
-<label>Product<select name="product_id" required>@foreach($balances as $b)@if($b->qty > 0)<option value="{{ $b->id }}">{{ $b->name }} · current value {{ $b->value }} AFN</option>@endif@endforeach</select></label>
+<label>Product<select name="product_id" required>@foreach($balances as $b)@if($b->qty > 0)<option value="{{ $b->id }}">{{ $b->name }} · current value {{ $b->value }} AFN</option>@endif
+@endforeach</select></label>
 <label>Total net realisable value AFN<input name="nrv" type="number" min="0" max="1000000000000" step="1" required></label><label>Evidence / reason<input name="reason" minlength="3" maxlength="150" required></label><button>Post write-down</button>
 </form></section>
 @endsection
