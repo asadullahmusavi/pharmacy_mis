@@ -1,0 +1,67 @@
+name: Inventory and sales verification
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pharmacy-inventory-sales-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.2', '8.4']
+        database: [sqlite, mysql]
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-test-password
+          MYSQL_DATABASE: pharmacy_mis_test
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost -pci-test-password"
+          --health-interval=10s --health-timeout=5s --health-retries=10
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      APP_DEBUG: 'true'
+      SESSION_DRIVER: array
+      CACHE_STORE: array
+      DB_CONNECTION: mysql
+      DB_HOST: 127.0.0.1
+      DB_PORT: 3306
+      DB_DATABASE: pharmacy_mis_test
+      DB_USERNAME: root
+      DB_PASSWORD: ci-test-password
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mbstring, dom, xml, fileinfo, pdo_sqlite, pdo_mysql
+          coverage: none
+          tools: composer:v2
+      - name: Install locked dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Forecast and stock/sales regressions
+        run: |
+          php tests/inventory-math.php 2>&1 | tee inventory-math.log
+          php tests/inventory-sales.php ${{ matrix.database == 'mysql' && '--mysql' || '' }} 2>&1 | tee inventory-sales.log
+          grep -Fx 'PASS inventory and sales integration suite complete' inventory-sales.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inventory-sales-php-${{ matrix.php }}-${{ matrix.database }}
+          path: |
+            inventory-math.log
+            inventory-sales.log
+          retention-days: 14

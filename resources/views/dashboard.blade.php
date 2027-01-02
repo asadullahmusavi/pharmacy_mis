@@ -130,13 +130,13 @@ No {{ $index?'bills':'sales' }} yesterday
 @endforelse
 </div></section>
 </div>
-<section class="bento-reorder" aria-labelledby="reorder-title"><div class="row"><h2 id="reorder-title">Reorder suggestions</h2><a href="/inventory">Open inventory →</a></div>
-<p class="bento-card-note">Targets the higher of your reorder point and 14 days of demand based on the last 30 complete days. Review before ordering.</p>
+<section class="bento-reorder" aria-labelledby="reorder-title"><div class="row"><h2 id="reorder-title">Reorder suggestions</h2><a href="/inventory#stock-planning">Open stock planning →</a></div>
+<p class="bento-card-note">Uses recent completed-day demand, a variability buffer and projected expiry losses. Your manual minimum remains a floor. Review supplier timing and shelf life before ordering.</p>
 @forelse($plan as $p)
-<div class="item"><div><b>{{ $p->name }}</b><small>{{ $p->unit }} · {{ $p->stock }} left · {{ $p->coverage===null?'No recent sales':$p->coverage.' days of cover' }}</small></div>
-<meter min="0" max="{{ $p->stock+$p->suggested }}" value="{{ $p->stock }}" aria-label="Stock against target"></meter><span class="tag warn">Order {{ $p->suggested }}</span></div>
+<div class="item"><div><b>{{ $p->name }}</b><small>{{ $p->unit }} · {{ $p->stock }} usable · {{ $p->coverage===null?'No demand estimate':$p->coverage.' estimated days of cover' }} @if($p->horizon_risk>0) · {{ $p->horizon_risk }} units at risk during the planning period @endif</small></div>
+<meter min="0" max="{{ max(1,$p->target,$p->stock) }}" value="{{ $p->effective_stock }}" aria-label="Planning stock against target"></meter><span class="tag warn">Review {{ $p->suggested }}</span></div>
 @empty
-<div class="bento-empty"><i><x-icon name="boxes"/></i><b>No replenishment suggested</b><p>Suggestions will appear here when stock falls below its calculated target.</p></div>
+<div class="bento-empty"><i><x-icon name="boxes"/></i><b>No replenishment suggested</b><p>Suggestions will appear here when planning stock falls below its calculated target.</p></div>
 @endforelse</section>
 </div>
 @endsection

@@ -1,0 +1,75 @@
+<?php
+// checkout.php guarantees a disposable database before creating any fixtures.
+require __DIR__.'/checkout.php';
+use App\Http\Controllers\{InventoryController,SalesController};
+use App\Services\{Catalog,Erp,InventoryPlanning};
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+$snapshot=fn()=>[DB::table('sales')->count(),DB::table('lines')->count(),DB::table('journals')->count(),DB::table('stock_movements')->count(),(int)DB::table('batches')->sum('stock'),(int)DB::table('stock_balances')->sum('value')];
+$input=['token'=>(string)Str::uuid(),'items'=>[['id'=>1,'qty'=>1,'price'=>25]],'expected'=>25,'paid'=>50];
+$id=$service->sell($cashier,$input); $state=$snapshot();
+verify($service->sell($cashier,$input)===$id && $state===$snapshot(),'retry makes no stock, line, journal or movement writes');
+rejects(fn()=>$service->sell($manager,$input),'another operator cannot recover a receipt using its token');
+rejects(fn()=>$service->sell($cashier,array_replace($input,['paid'=>51])),'changed cash on an existing token is rejected');
+rejects(fn()=>$service->sell($cashier,array_replace($input,['items'=>[['id'=>1,'qty'=>2,'price'=>25]]])),'changed quantities on an existing token are rejected');
+rejects(fn()=>$service->sell($cashier,array_replace($input,['rx'=>'CHANGED'])),'changed reference on an existing token is rejected');
+verify($state===$snapshot(),'rejected retries are read-only');
+$closed=DB::table('erp_settings')->where('id',1)->value('closed_through');
+DB::table('erp_settings')->where('id',1)->update(['closed_through'=>today()->toDateString()]);
+verify($service->sell($cashier,$input)===$id && $state===$snapshot(),'identical receipt recovery works after period closure');
+DB::table('erp_settings')->where('id',1)->update(['closed_through'=>$closed]);
+$pids=[];
+foreach ([20,30] as $n=>$price) $pids[]=DB::table('products')->insertGetId(['sku'=>'PLAN-%_'.($n+1),'name'=>'Planning product '.($n+1),'unit_id'=>Catalog::unitId('Planning box'),'price'=>$price,'minimum'=>5,'restricted'=>false]);
+$purchase=Erp::purchase($manager,['token'=>(string)Str::uuid(),'supplier_id'=>(int)DB::table('suppliers')->value('id'),'invoice'=>'PLANNING-RECEIPT','due_date'=>today()->addDays(30)->toDateString(),'paid'=>0,'freight'=>0,
+    'lines'=>array_map(fn($pid)=>['product_id'=>$pid,'lot'=>'PLAN-'.$pid,'expiry'=>today()->addDays(90)->toDateString(),'cost'=>10,'qty'=>100,'discount'=>0],$pids)]);
+DB::table('batches')->where('purchase_id',$purchase)->update(['arrived'=>today()->subDays(3)]);
+$paired=['token'=>(string)Str::uuid(),'items'=>[['id'=>$pids[0],'qty'=>1,'price'=>19],['id'=>$pids[1],'qty'=>1,'price'=>31]],'expected'=>50,'paid'=>50];
+$state=$snapshot();
+rejects(fn()=>$service->sell($manager,$paired),'opposite per-product price changes cannot hide behind an unchanged total');
+verify($state===$snapshot(),'stale line prices do not change stock or accounting');
+$paired['items'][0]['price']=20; $paired['items'][1]['price']=30;
+$pairSale=$service->sell($manager,$paired);
+$historySale=$service->sell($manager,['token'=>(string)Str::uuid(),'items'=>[['id'=>$pids[0],'qty'=>6,'price'=>20]],'expected'=>120,'paid'=>120]);
+DB::table('sales')->where('id',$historySale)->update(['sold'=>today()->subDay()->addHours(12)]);
+$products=Catalog::products()->whereIn('id',$pids)->values(); $before=serialize($products);
+DB::enableQueryLog(); DB::flushQueryLog();
+$plan=InventoryPlanning::forProducts($products); $queries=DB::getQueryLog(); DB::disableQueryLog();
+verify(count($queries)===3,'planning uses three bulk queries, not a query per product/day');
+verify(serialize($products)===$before,'planning does not mutate shared catalog objects');
+$firstPlan=$plan->firstWhere('id',$pids[0]);
+verify($firstPlan->observed_days===3 && $firstPlan->sold_units===6 && $firstPlan->daily_demand===2.0,'new-product demand uses three completed days and excludes today');
+verify($firstPlan->stock===93,'planning stock uses the current batch balance');
+$batchId=DB::table('batches')->where('product_id',$pids[1])->value('id');
+DB::table('batches')->where('id',$batchId)->update(['expiry'=>today()->toDateString()]);
+$blocked=InventoryPlanning::forProducts($products)->firstWhere('id',$pids[1]);
+verify($blocked->stock===0 && $blocked->blocked===99 && $blocked->suggested>=5,'expiry-day stock appears separately and cannot cover demand');
+rejects(fn()=>$service->sell($manager,['token'=>(string)Str::uuid(),'items'=>[['id'=>$pids[1],'qty'=>1,'price'=>30]],'expected'=>30,'paid'=>30]),'expiry-day stock remains blocked at checkout');
+// Report data always uses the same visible receipt set.
+$reports=app(SalesController::class);
+$report=function($user,array $params=[]) use($reports) {
+    auth()->setUser($user);
+    $request=Request::create('/sales','GET',$params+['from'=>today()->subDays(90)->toDateString(),'to'=>today()->toDateString()]);
+    $request->setUserResolver(fn()=>$user);
+    return $reports->history($request)->getData();
+};
+$r=$report($manager,['q'=>'SAL-'.str_pad($pairSale,6,'0',STR_PAD_LEFT)]);
+verify($r['sales']->total()===1 && $r['total']===50 && $r['units']===2 && $r['average']===50,'bill-number filtering and receipt summaries agree');
+verify($r['cost']===20 && $r['topProducts']->sum('revenue')==50 && $r['topProducts']->count()===2,'cost and product totals use the filtered receipt set');
+$r=$report($cashier,['q'=>'SAL-'.str_pad($pairSale,6,'0',STR_PAD_LEFT)]);
+verify($r['total']===0 && $r['units']===0 && $r['sales']->total()===0 && $r['topProducts']->isEmpty() && $r['cost']===null,'cashier search and aggregates cannot reveal another staff receipt');
+$r=$report($manager,['q'=>'%_']);
+verify($r['sales']->total()===2 && $r['total']===170,'percent and underscore in SKU searches are literal, not wildcards');
+$r=$report($manager,['q'=>'PLAN-%_2']);
+verify($r['sales']->total()===1 && $r['total']===50 && $r['units']===2,'product search includes the complete matching receipt');
+$r=$report($manager,['q'=>'missing-product-planning-test']);
+verify($r['average']===0 && $r['units']===0 && $r['topProducts']->isEmpty(),'empty reports do not divide by zero');
+rejects(fn()=>$report($manager,['from'=>today()->addDay()->toDateString(),'to'=>today()->toDateString()]),'reversed sales dates remain rejected');
+auth()->setUser($cashier);
+verify(app(InventoryController::class)->index()->getData()['planning']===null,'inventory-only users cannot read global demand and expiry insights');
+auth()->setUser($manager);
+verify(app(InventoryController::class)->index()->getData()['planning']!==null,'authorized staff receive paginated stock planning');
+verify((int)DB::table('journal_lines')->sum('debit')===(int)DB::table('journal_lines')->sum('credit'),'sales enhancements preserve balanced journals');
+verify((int)DB::table('journal_lines')->where('account_code',1200)->sum(DB::raw('debit-credit'))===(int)DB::table('stock_balances')->sum('value'),'inventory value remains reconciled to the ledger');
+echo "PASS inventory and sales integration suite complete\n";

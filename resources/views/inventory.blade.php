@@ -4,7 +4,7 @@
 @endif
 @section('content')
 <div class="kpi-grid"><x-kpi label="Catalog products" :value="number_format($products->count())" hint="All sale units"/><x-kpi label="Available products" :value="number_format($products->where('stock','>',0)->count())" hint="With usable stock" tone="accent"/><x-kpi label="Low stock" :value="number_format($products->filter(fn($p)=>$p->stock>0 && $p->stock<=$p->minimum)->count())" hint="At or below reorder level" tone="warn"/><x-kpi label="Out of usable stock" :value="number_format($products->where('stock','<=',0)->count())" hint="Check batches before reordering" tone="bad"/></div>
-<div class="quick-links">@if(auth()->user()->allows('purchases.create'))<a href="/purchases">Receive an invoice</a>@endif @if(auth()->user()->allows('stock.view'))<a href="/stock">Batches & expiry</a><a href="/stock-ledger">Stock value & movements</a>@endif</div>
+<div class="quick-links">@if(auth()->user()->allows('purchases.create'))<a href="/purchases">Receive an invoice</a>@endif @if(auth()->user()->allows('stock.view'))<a href="/stock">Batches & expiry</a><a href="/stock-ledger">Stock value & movements</a>@endif @if($planning??null)<a href="#stock-planning">Stock planning & expiry risk</a>@endif</div>
 <section><div class="section-heading"><div><h2>Product catalog</h2><p class="helper">Usable stock excludes expired batches. Selling prices are per sale unit.</p></div></div>
 <div class="toolbar"><div class="search-control"><x-icon name="search"/><input class="search" type="search" value="{{ is_string(request('q'))?request('q'):'' }}" placeholder="Search name, SKU or unit" aria-label="Search products"></div><label class="check"><input id="low" type="checkbox" @checked(request('filter')==='low')>Low or empty stock</label><button type="button" class="quiet" data-clear-filters>Clear filters</button></div>
 <div class="table table-scroll"><table><thead><tr><th>Product / SKU</th><th>Sale unit</th><th class="num">Usable stock</th><th class="num">Reorder at</th><th class="num">Unit price</th><th>Policy</th>@if(auth()->user()->allows('inventory.manage'))<th>Action</th>@endif</tr></thead><tbody>
@@ -12,4 +12,5 @@
 @if(auth()->user()->allows('inventory.manage'))<td><x-modal id="edit-{{ $p->id }}" action="Edit" :heading="$p->name"><form action="/inventory/{{ $p->id }}" method="post">@csrf<input type="hidden" name="_dialog" value="edit-{{ $p->id }}">@include('prices')<button>Save product</button></form></x-modal></td>@endif
 </tr>@empty<tr><td colspan="{{ auth()->user()->allows('inventory.manage')?7:6 }}" class="empty-state"><h3>Your catalog is empty</h3><p>Add a product, then receive a supplier invoice.</p></td></tr>@endforelse
 </tbody></table></div><div class="table-summary"><span data-result-count role="status"></span><span>Whole AFN</span></div></section>
+@if($planning??null) @include('inventory-planning') @endif
 @endsection

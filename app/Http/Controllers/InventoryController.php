@@ -2,13 +2,44 @@
 
 namespace App\Http\Controllers;
 
-use App\Services\{Catalog,Erp};
+use App\Services\{Catalog,Erp,InventoryPlanning};
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 
 class InventoryController
 {
-    public function index() { auth()->user()->requirePermission('inventory.view'); return view('inventory',['products'=>Catalog::products()]); }
+    public function index()
+    {
+        $user = auth()->user();
+        $user->requirePermission('inventory.view');
+        $products = Catalog::products();
+        $planning = null; $planningTotals = null; $planStatus = 'reorder';
+        // Demand history and batch quantities must not leak through inventory-only access.
+        if ($user->allows('sales.all') && $user->allows('stock.view')) {
+            $data = request()->validate(['plan_status' => 'nullable|in:reorder,expiry,inactive,all', 'plan_page' => 'nullable|integer|min:1|max:1000000']);
+            $planStatus = $data['plan_status'] ?? 'reorder';
+            $all = InventoryPlanning::forProducts($products);
+            $planningTotals = [
+                'reorder' => $all->where('suggested', '>', 0)->count(),
+                'blocked' => $all->sum('blocked'),
+                'risk' => $all->sum('expiry_risk'),
+                'inactive' => $all->where('no_movement', true)->count(),
+            ];
+            $filtered = $all->filter(fn($p) => match ($planStatus) {
+                'reorder' => $p->suggested > 0,
+                'expiry' => $p->blocked > 0 || $p->expiring_units > 0,
+                'inactive' => $p->no_movement,
+                default => true,
+            })->values();
+            $page = (int) ($data['plan_page'] ?? 1);
+            $planning = new LengthAwarePaginator($filtered->forPage($page, 20)->values(), $filtered->count(), 20, $page, [
+                'path' => url('/inventory'), 'pageName' => 'plan_page',
+            ]);
+            $planning->withQueryString()->fragment('stock-planning');
+        }
+        return view('inventory', compact('products','planning','planningTotals','planStatus'));
+    }
     private function prices(): array { return ['price'=>'required|integer|between:1,1000000','minimum'=>'required|integer|between:0,1000000','restricted'=>'required|boolean']; }
     public function create(Request $request)
     {
@@ -26,7 +57,7 @@ class InventoryController
     public function addSupplier(Request $request)
     {
         $request->user()->requirePermission('suppliers.manage');
-        DB::table('suppliers')->insert($request->validate(['name'=>'required|string|max:100|unique:suppliers','city'=>'required|string|max:80','phone'=>['nullable','regex:/^(?:\+93|0)[2-7][0-9]{8}$/']]));
+        DB::table('suppliers')->insert($request->validate(['name'=>'required|string|max:100|unique:suppliers','city'=>'required|string|max:80','phone'=>['nullable','regex:/^(?:\\+93|0)[2-7][0-9]{8}$/']]));
         return back()->with('status','Supplier added.');
     }
     public function stock()

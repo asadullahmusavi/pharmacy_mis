@@ -4,7 +4,7 @@
 <title>@if($errors->any())Action needs attention · @endif{{ $title }} · Pharmacy MIS</title>
 <link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/app.css?v=3"><link rel="stylesheet" href="/workspace.css?v=1"><link rel="stylesheet" href="/controls.css?v=1"><link rel="stylesheet" href="/experience.css?v=2">
 <link rel="stylesheet" href="/bento.css?v=1" media="screen">
-<script defer src="/app.js?v=3"></script><script defer src="/workspace.js?v=1"></script><script defer src="/controls.js?v=1"></script><script defer src="/experience.js?v=1"></script>
+<script defer src="/app.js?v=4"></script>@if(request()->is('pos'))<script defer src="/sales-cart.js?v=1"></script>@endif<script defer src="/workspace.js?v=1"></script><script defer src="/controls.js?v=1"></script><script defer src="/experience.js?v=1"></script>
 </head><body class="{{ auth()->check()?'workspace':'guest' }}">
 <a class="skip-link" href="#main-content">Skip to main content</a><div class="loading" aria-hidden="true"></div>
 @auth

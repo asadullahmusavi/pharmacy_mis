@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\{Catalog,Checkout,SalesChart};
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -35,14 +36,38 @@ class SalesController
     public function history(Request $request)
     {
         $request->user()->requirePermission('sales.view');
-        $request->validate(['from'=>'nullable|date_format:Y-m-d','to'=>'nullable|date_format:Y-m-d']);
-        $from=$request->from ?: today()->startOfMonth()->toDateString(); $to=$request->to ?: today()->toDateString();
-        if($from>$to) \App\Services\Erp::reject('The start date must not follow the end date.');
-        $query=$this->sales()->whereBetween('sold',[$from,$to.' 23:59:59']); $total=$query->sum('total'); $sales=$query->paginate(30)->withQueryString();
-        $cost=null;
-        if($request->user()->allows('sales.profit')) $cost=DB::table('lines as l')->join('batches as b','b.id','=','l.batch_id')
-            ->join('sales as s','s.id','=','l.sale_id')->whereBetween('sold',[$from,$to.' 23:59:59'])->sum(DB::raw('COALESCE(l.cogs,b.cost*l.qty)'));
-        return view('history',compact('sales','from','to','cost','total'));
+        $data = $request->validate(['from'=>'nullable|date_format:Y-m-d','to'=>'nullable|date_format:Y-m-d','q'=>'nullable|string|max:120']);
+        $from = $data['from'] ?? today()->startOfMonth()->toDateString();
+        $to = $data['to'] ?? today()->toDateString();
+        $term = trim($data['q'] ?? '');
+        if ($from > $to) \App\Services\Erp::reject('The start date must not follow the end date.');
+        $until = CarbonImmutable::parse($to, config('app.timezone'))->addDay()->startOfDay();
+        $query = $this->sales()->where('sold', '>=', $from.' 00:00:00')->where('sold', '<', $until);
+        if ($term !== '') {
+            // Literal wildcard escaping; values remain bound, not interpolated into SQL.
+            $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
+            $query->where(function ($match) use ($pattern, $term) {
+                $match->whereExists(function ($lines) use ($pattern) {
+                    $lines->selectRaw('1')->from('lines as sl')->join('batches as sb', 'sb.id', '=', 'sl.batch_id')
+                        ->join('products as sp', 'sp.id', '=', 'sb.product_id')->whereColumn('sl.sale_id', 'sales.id')
+                        ->where(fn($p) => $p->whereRaw("sp.name LIKE ? ESCAPE '!'", [$pattern])->orWhereRaw("sp.sku LIKE ? ESCAPE '!'", [$pattern]));
+                });
+                if (preg_match('/^(?:SAL-)?0*([1-9][0-9]{0,14})$/i', $term, $receipt)) $match->orWhere('sales.id', (int) $receipt[1]);
+            });
+        }
+        $total = (int) (clone $query)->sum('total');
+        $sales = (clone $query)->paginate(30)->withQueryString();
+        // One scoped receipt set drives every aggregate; split batches cannot multiply totals.
+        $visibleIds = (clone $query)->reorder()->select('sales.id');
+        $lines = DB::table('lines as l')->joinSub($visibleIds, 'visible_sales', 'visible_sales.id', '=', 'l.sale_id')
+            ->join('batches as b', 'b.id', '=', 'l.batch_id');
+        $units = (int) (clone $lines)->sum('l.qty');
+        $average = $sales->total() ? (int) round($total / $sales->total()) : 0;
+        $cost = $request->user()->allows('sales.profit') ? (int) (clone $lines)->sum(DB::raw('COALESCE(l.cogs,b.cost*l.qty)')) : null;
+        $topProducts = (clone $lines)->join('products as p', 'p.id', '=', 'b.product_id')->join('units as u', 'u.id', '=', 'p.unit_id')
+            ->groupBy('p.id','p.name','p.sku','u.label')->selectRaw('p.id, p.name, p.sku, u.label as unit, SUM(l.qty) as qty, SUM(l.qty*l.price) as revenue')
+            ->orderByDesc('qty')->orderByDesc('revenue')->orderBy('p.id')->limit(10)->get();
+        return view('history', compact('sales','from','to','cost','total','units','average','term','topProducts'));
     }
     public function receipt(int $id)
     {
