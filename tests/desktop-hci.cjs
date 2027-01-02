@@ -66,6 +66,7 @@ const check = (ok,label) => {assert.ok(ok,label); checks++; console.log('PASS '+
         check(await page.locator('body').getAttribute('data-density')==='compact','display preference survives reload');
         await page.screenshot({path:out+'/desktop-hci-inventory-compact.png',fullPage:true});
         await page.getByRole('button',{name:'Display settings',exact:true}).click();
+        await page.screenshot({path:out+'/desktop-hci-display.png',fullPage:false});
         await page.locator('#reset-density').click();
         await page.locator('#desktop-display').getByRole('button',{name:'Done',exact:true}).click();
         check(await page.locator('body').getAttribute('data-density')==='comfortable','display reset restores comfortable mode');
@@ -84,6 +85,7 @@ const check = (ok,label) => {assert.ok(ok,label); checks++; console.log('PASS '+
         await page.keyboard.press('ArrowUp');
         check(await page.locator('#find input').evaluate(n => n===document.activeElement),'up arrow returns to the search field');
         await page.keyboard.press('Escape');
+        check(!await page.locator('#find').isVisible(),'single Escape closes a populated search dialog');
         check(await quantity.inputValue()==='2','search cancellation preserves the sale');
         await page.evaluate(() => window.scrollTo(0,0));
         await page.screenshot({path:out+'/desktop-hci-pos.png',fullPage:false});
@@ -97,6 +99,10 @@ const check = (ok,label) => {assert.ok(ok,label); checks++; console.log('PASS '+
         });
         for (const [name,ratio] of Object.entries(ratios)) check(ratio>=4.5,name+' text color pair meets 4.5:1 ('+ratio.toFixed(2)+')');
         check(await page.locator('.pos-products .add:not(:disabled)').evaluateAll(nodes => nodes.every(n => {const r=n.getBoundingClientRect();return r.width>=36 && r.height>=36;})),'product add controls have practical pointer targets');
+        check(await page.locator('.pos-products .add:disabled').first().evaluate(n => {
+            const disabled=getComputedStyle(n), active=getComputedStyle(document.querySelector('.pos-products .add:not(:disabled)'));
+            return disabled.borderTopStyle==='dashed' && disabled.backgroundColor!==active.backgroundColor && disabled.cursor==='not-allowed';
+        }),'unavailable drugs have distinct disabled button styling');
         await page.locator('#checkout').click(); await page.locator('#review[open]').waitFor();
         await page.locator('#review').getByRole('button',{name:'Back to edit',exact:true}).click();
         check(await quantity.inputValue()==='2','review cancellation retains quantities');
@@ -137,6 +143,13 @@ const check = (ok,label) => {assert.ok(ok,label); checks++; console.log('PASS '+
         check(await fallback.locator('body').getAttribute('data-density')==='compact','display changes still work when browser storage is blocked');
         check((await fallback.locator('#density-status').textContent()).includes('unavailable'),'storage failure gives accurate feedback');
         await blocked.close();
+        const touchContext=await browser.newContext({storageState,hasTouch:true,viewport:{width:1440,height:1000},reducedMotion:'reduce'});
+        const touch=await touchContext.newPage();await touch.goto(base+'/inventory');
+        const touchPadding=await touch.locator('[data-filter] td').first().evaluate(n=>getComputedStyle(n).paddingTop);
+        await touch.getByRole('button',{name:'Display settings',exact:true}).click();await touch.locator('[name=desktop-density][value=compact]').check();
+        check(await touch.evaluate(()=>matchMedia('(pointer:coarse)').matches) && await touch.locator('[data-filter] td').first().evaluate(n=>getComputedStyle(n).paddingTop)===touchPadding,'wide touch displays retain comfortable row spacing');
+        check(await touch.locator('.search').evaluate(n=>n.getBoundingClientRect().height>=44),'touch search target stays at least 44px high');
+        await touchContext.close();
         await page.getByRole('button',{name:'Sign out',exact:true}).click();await page.waitForURL(base+'/login');await login('cashier');
         check(await page.locator('#navigation a[href="/roles"]').count()===0 && await page.locator('#navigation a[href="/finance"]').count()===0,'grouped navigation does not introduce restricted links');
         check(await page.locator('#navigation a[href="/pos"]').isVisible(),'cashier daily task stays immediately available');
