@@ -10,8 +10,11 @@ class SalesController
 {
     public function dashboard(Request $request)
     {
-        // Do not leak business-wide sales/profit to an own-sales or stock-only account.
-        if (!$request->user()->allows('sales.all') || !$request->user()->allows('finance.view')) return view('workspace-home');
+        // The combined dashboard includes sales, finance and batch data. Every
+        // constituent read permission is required, including per-user restrictions.
+        foreach (['sales.all','finance.view','inventory.view','stock.view'] as $permission) {
+            if (! $request->user()->allows($permission)) return view('workspace-home');
+        }
         $products=Catalog::products(); $period=(int)$request->query('period',7);
         if(!in_array($period,[7,14,30])) $period=7;
         $plan=Catalog::replenishment($products); $low=$products->filter(fn($p)=>$p->stock<=$p->minimum);
