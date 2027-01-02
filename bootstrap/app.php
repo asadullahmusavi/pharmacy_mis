@@ -1,11 +1,16 @@
 <?php
 
 use Illuminate\Foundation\Application;
+use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
-    ->withRouting(web: __DIR__.'/../routes/web.php', commands: __DIR__.'/../routes/console.php')
+    ->withRouting(
+        web: __DIR__.'/../routes/web.php',
+        commands: __DIR__.'/../routes/console.php',
+        then: function () { Route::middleware('web')->group(base_path('routes/rx-templates.php')); }
+    )
     ->withMiddleware(fn ($middleware) => $middleware->redirectGuestsTo('/login'))
     ->withExceptions(function ($exceptions) {
-        $exceptions->dontFlash(['actor_password', 'new_password', 'new_password_confirmation', 'patient_code', 'prescriber', 'directions']);
+        $exceptions->dontFlash(['actor_password', 'new_password', 'new_password_confirmation', 'patient_code', 'prescriber', 'directions', 'clinical']);
     })
     ->create();
