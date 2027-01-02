@@ -85,7 +85,7 @@
 <p id="connection-warning" class="notice warn screen-only" role="status" hidden>Your browser reports no network connection. Check the server connection before submitting. Do not re-enter a payment until you have checked its history.</p>
 @if($errors->any())
 <div class="notice bad error-summary" id="form-errors" role="alert" tabindex="-1" data-errors="{{ json_encode($errors->messages()) }}">
-<h2>Please review your entry</h2><p>Nothing in this failed transaction was posted. Correct the details below and try again.</p>
+<h2>Please review your entry</h2><p>Review the messages below before trying again. For an already-recorded sale, invoice or payment, check its history instead of creating a replacement.</p>
 <ul>@foreach($errors->messages() as $key=>$messages)@foreach($messages as $message)<li data-error-key="{{ $key }}">{{ $message }}</li>@endforeach
 @endforeach</ul>
 </div>
