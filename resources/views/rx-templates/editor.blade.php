@@ -1,6 +1,6 @@
 @extends('layout',['title'=>$template?'Edit prescription template':'Create prescription template'])
 @section('content')
-<link rel="stylesheet" href="/rx-studio.css?v=1"><script defer src="/rx-studio.js?v=2"></script>
+<link rel="stylesheet" href="/rx-studio.css?v=1"><script defer src="/rx-studio.js?v=3"></script>
 @php
 $values=array_replace($design,collect(old())->only(array_keys($design))->all());
 $usesCustom=in_array('custom',[$values['title_font'],$values['body_font']],true);
