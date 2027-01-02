@@ -1,0 +1,219 @@
+/* Bento presentation layer. Screen-only: receipts and prescription print layouts
+   retain their existing styles. No framework, remote assets or data changes. */
+@media screen {
+  :root {
+    --ink:#18352f; --text:#425e56; --muted:#586d63; --line:#dde7e1;
+    --accent:#146c54; --soft:#eaf4ed; --paper:#f4f6f2; --gap:20px;
+    --shadow:0 3px 14px #18352f04;
+    --bento-radius:24px;
+  }
+  body { background:var(--paper); }
+  .workspace main { max-width:1680px; padding-top:28px; }
+  .workspace > aside { background:#fcfdfb; border-color:var(--line); }
+  .workspace .brand { letter-spacing:-.05em; }
+  .workspace #navigation a { border-radius:12px; transition:background-color .15s,color .15s; }
+  .workspace #navigation [aria-current=page] { background:var(--accent); color:#fff; box-shadow:0 4px 10px #146c5412; }
+  .workspace #navigation [aria-current=page]:after { background:#d4eebc; }
+  .workspace #navigation small { color:#687a70; letter-spacing:.11em; }
+  .workspace .sidebar-note { background:#f1f5ed; border:1px solid var(--line); border-radius:14px; margin-bottom:14px; }
+  .workspace .topbar { background:#fcfdfbf2; }
+  .workspace .finder { border-radius:12px; background:#f3f6f0; border-color:var(--line); }
+  .workspace .finder:hover { background:#eaf1e6; color:var(--ink); }
+  .workspace .page-header { align-items:center; margin-bottom:26px; }
+  .workspace .page-header > .actions { padding-top:0; }
+  .workspace h1 { font-size:clamp(26px,2.6vw,36px); letter-spacing:-.05em; }
+  .workspace .eyebrow { letter-spacing:.14em; }
+  .workspace .page-description { margin-top:6px; }
+  .workspace-footer { padding-top:20px; }
+
+  /* A shared card language across inventory, checkout, finance and workspaces. */
+  .workspace main section, .guest .login, .workspace details.panel,
+  .workspace .kpi, .workspace .rx-stat-card { border-radius:var(--bento-radius); box-shadow:var(--shadow); }
+  .workspace main section { border-color:var(--line); }
+  .workspace .kpi-grid { gap:var(--gap); }
+  .workspace .kpi { padding:22px; }
+  .workspace .kpi-value { font-size:clamp(25px,2.2vw,34px); }
+  .workspace .kpi.accent { background:#eaf3df; border-color:#d5e4c6; }
+  .workspace .rx-stat-card { padding:22px; }
+  .workspace .rx-stat-card[aria-current=true] { background:#edf5e7; border-color:#a7c49a; box-shadow:inset 0 -3px var(--accent); }
+  .workspace .table { border-radius:14px; }
+  .workspace thead th { background:#f1f5ed; color:#4b6255; padding-block:15px; }
+  .workspace tbody tr:hover { background:#f6f9f3; }
+  .workspace .summary, .workspace .cart-total { background:#f0f5e9; border-radius:16px; }
+  .workspace .form-actions { padding-top:22px; }
+  .workspace details.panel > summary { padding-block:21px; }
+  .workspace .rx-filter-bar, .workspace .rx-editor-toolbar, .workspace .control-banner { border-radius:16px; }
+  .workspace .rx-step-navigation a { border-radius:15px; }
+  .workspace .tag { font-weight:600; }
+  .workspace button, .workspace .btn, .guest button { border-radius:11px; }
+  .workspace .btn { border-color:var(--accent); }
+  .workspace button:hover, .workspace .btn:hover, .guest button:hover { background:#105641; }
+  .workspace .quiet:hover, .workspace .add:hover, .workspace .secondary:hover { background:var(--soft); color:var(--accent); }
+  .workspace .btn.secondary { border-color:#c9d8c9; }
+  .workspace input, .workspace select, .workspace textarea, .guest input { border-radius:11px; }
+  .workspace :is(a,button,input,select,textarea,summary):focus-visible,
+  .guest :is(a,button,input):focus-visible { outline:3px solid #238065; outline-offset:3px; }
+  .workspace dialog { border:1px solid var(--line); border-radius:24px; box-shadow:0 28px 90px #18352f2b; }
+  .workspace dialog::backdrop { background:#17362d66; }
+  .workspace .notification-bell { border-radius:12px; }
+  .workspace .avatar { background:#eaf3df; color:#346128; }
+  .guest { background:radial-gradient(ellipse at 15% 10%,#e7efdc,transparent 55%),radial-gradient(ellipse at 90% 90%,#e1efe8,transparent 50%),#f5f7f1; }
+  .guest .login { padding:36px; box-shadow:0 20px 70px #18352f0a; }
+
+  /* Overview uses explicit DOM order rather than visual reordering. */
+  .bento-intro { display:grid; grid-template-columns:minmax(0,1.6fr) minmax(0,1fr); gap:var(--gap); margin-bottom:var(--gap); }
+  .bento-intro > section { margin:0; }
+  .bento-welcome { position:relative; isolation:isolate; overflow:hidden; background:#173e32; color:#fff; padding:28px!important; }
+  .bento-welcome:after { content:""; position:absolute; z-index:-1; width:240px; height:240px; border:36px solid #ffffff06; border-radius:50%; inset:auto -95px -155px auto; pointer-events:none; }
+  .bento-welcome .eyebrow { color:#c4deb4; margin-bottom:14px; }
+  .bento-welcome h2 { color:#fff; font-size:clamp(23px,2.2vw,30px); line-height:1.25; letter-spacing:-.045em; max-width:570px; }
+  .bento-welcome p { color:#d2e0d7; font-size:13px; max-width:470px; margin:12px 0 23px; line-height:1.7; }
+  .bento-welcome .btn { color:#173e32; background:#d9edbd; border-color:#d9edbd; box-shadow:none; }
+  .bento-welcome .btn:hover { color:#173e32; background:#ecf6df; }
+  .bento-welcome .bento-text-link { display:inline-flex; align-items:center; gap:8px; min-height:44px; color:#fff; font-size:12px; padding:0 8px; }
+  .bento-welcome .bento-text-link:hover { text-decoration:underline; text-underline-offset:4px; }
+  .bento-welcome :is(a,button):focus-visible { outline-color:#d9edbd; }
+  .bento-launchpad { display:flex; flex-direction:column; justify-content:space-between; padding:24px!important; }
+  .bento-launchpad .row { margin-bottom:14px; }
+  .bento-launchpad .row small { font-size:11px; }
+  .bento-shortcuts { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .bento-shortcuts a { display:flex; align-items:center; gap:10px; min-width:0; min-height:68px; padding:12px; border:1px solid #e6ece2; border-radius:14px; background:#f7f9f4; color:var(--ink); font-size:12px; }
+  .bento-shortcuts a:hover { background:#eef5e7; border-color:#b4cba4; }
+  .bento-shortcuts a > span { min-width:0; overflow-wrap:anywhere; }
+  .bento-shortcuts i { background:#e7eedf; color:#456835; width:34px; height:34px; border-radius:10px; }
+  .bento-shortcuts small { font-size:10px; margin-top:3px; }
+  .bento-shortcuts b { display:block; font-weight:650; }
+
+  .bento-dashboard .metrics { gap:var(--gap); margin-bottom:var(--gap); }
+  .bento-dashboard .metrics > a { position:relative; display:flex; flex-direction:column; padding:22px; margin:0; border-radius:var(--bento-radius); border-color:var(--line); color:var(--ink); }
+  .bento-dashboard .metrics > a:hover { border-color:#a5bd96; transform:translateY(-2px); box-shadow:0 8px 22px #18352f08; }
+  .bento-dashboard .metrics > a:first-child { background:#eaf3df; border-color:#d8e5c9; }
+  .bento-dashboard .stat-label { align-items:center; gap:10px; font-size:12px; color:var(--text); }
+  .bento-dashboard .stat-label i { width:36px; height:36px; border-radius:11px; }
+  .bento-dashboard .metrics > a:first-child .stat-label i { background:#d9e8c8; color:#41602d; }
+  .bento-dashboard .stat-label > .icon { margin-left:auto; width:15px; height:15px; color:#758578; }
+  .bento-dashboard .stat-value { margin:18px 0 11px; flex:1; }
+  .bento-dashboard .stat-value strong { font-size:clamp(27px,2.5vw,38px); letter-spacing:-.055em; line-height:1.12; }
+  .bento-dashboard .stat-value em { font-size:12px; letter-spacing:0; }
+  .bento-dashboard .metrics small { font-size:11px; }
+  .bento-dashboard .spark { color:#56833b; }
+  .bento-dashboard .metrics > a:nth-child(2) .spark { color:#168674; }
+  .bento-dashboard .analytics { grid-template-columns:minmax(0,1.8fr) minmax(0,1fr); gap:var(--gap); margin-bottom:var(--gap); }
+  .bento-dashboard .analytics > section { margin:0; }
+  .bento-dashboard .analytics > section, .bento-dashboard > section { padding:26px; }
+  .bento-dashboard .row h2 { font-size:16px; letter-spacing:-.03em; }
+  .bento-dashboard .bento-card-note { margin:5px 0 20px; color:var(--muted); font-size:12px; }
+  .bento-dashboard .trend > strong { font-size:34px; margin:18px 0 10px; }
+  .bento-dashboard .tabs { border:1px solid #e2e9db; background:#f0f4ea; border-radius:12px; padding:4px; }
+  .bento-dashboard .tabs a { min-width:42px; min-height:36px; display:grid; place-items:center; padding:7px 10px; border-radius:8px; font-size:11px; }
+  .bento-dashboard .tabs [aria-current] { background:#fff; color:var(--accent); box-shadow:0 2px 5px #18352f0b; }
+  .bento-dashboard .comparison span:before { border-color:#42764e; }
+  .bento-dashboard .comparison span + span:before { border-color:#a9b5aa; }
+  .bento-dashboard .plot { height:200px; margin-top:22px; margin-bottom:25px; }
+  .bento-dashboard .point { min-height:16px; border-radius:50%; }
+  .bento-dashboard .point:hover, .bento-dashboard .point:focus-visible { background:#42764e25; }
+  .bento-dashboard .point:after { background:#42764e; }
+  .bento-dashboard .health { background:#fbfcf8; }
+  .bento-dashboard .ring { height:182px; margin:18px auto; }
+  .bento-dashboard .ring svg { width:182px; }
+  .bento-dashboard .ring strong { font-size:36px; }
+  .bento-dashboard .legend { background:#fff; border:1px solid #e8ede3; border-radius:11px; padding:10px 12px; margin:8px 0 0; font-size:12px; }
+  .bento-dashboard .legend i { background:#60854e; }
+  .bento-dashboard .legend:nth-last-child(2) i { background:#dca34a; }
+  .bento-dashboard .legend:last-child i { background:#c96a68; }
+  .bento-dashboard .lower { grid-template-columns:minmax(0,1.8fr) minmax(0,1fr); }
+  .bento-dashboard .lower .table { margin-top:18px; }
+  .bento-dashboard .lower .sales-table :is(th,td) { font-size:12px; padding:14px 10px; }
+  .bento-dashboard #expiry .scroll { max-height:354px; }
+  .bento-dashboard #expiry .item { padding:15px 0; gap:10px; }
+  .bento-dashboard #expiry .item > div { min-width:0; flex:1; }
+  .bento-dashboard #expiry .item i { background:#f8eedb; color:#906218; }
+  .bento-dashboard #expiry .item .tag { margin-left:0; font-size:10px; }
+  .bento-dashboard .bento-empty { padding:30px 12px; text-align:center; }
+  .bento-dashboard .bento-empty i { margin:0 auto 12px; width:44px; height:44px; border-radius:14px; }
+  .bento-dashboard .bento-empty b { font-size:13px; }
+  .bento-dashboard .bento-empty p { margin:6px auto 0; max-width:300px; font-size:12px; color:var(--muted); }
+  .bento-reorder .item { gap:18px; }
+  .bento-reorder .item > div { flex:1; min-width:0; }
+  .bento-reorder meter { width:20%; min-width:60px; }
+  .bento-reorder .bento-card-note { max-width:760px; }
+
+  @media (max-width:1200px) {
+    :root { --gap:16px; --bento-radius:20px; }
+    .bento-dashboard .metrics > a { padding:18px; }
+    .bento-dashboard .analytics > section, .bento-dashboard > section { padding:22px; }
+    .bento-dashboard .analytics, .bento-dashboard .lower { grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); }
+    .bento-intro { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
+    .bento-shortcuts a { padding:10px; gap:8px; }
+    .bento-shortcuts i { width:29px; height:29px; }
+  }
+  @media (max-width:1080px) {
+    .bento-dashboard .lower { grid-template-columns:minmax(0,1fr); }
+    .bento-intro { grid-template-columns:minmax(0,1fr); }
+    .bento-shortcuts { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  }
+  @media (max-width:940px) {
+    .workspace .sidebar-note { display:none; }
+    .workspace .brand { height:62px; }
+    .workspace #navigation { gap:6px; }
+    .workspace .topbar { height:58px; }
+    .workspace main { padding-top:22px; }
+    .workspace .page-header { gap:14px; margin-bottom:22px; }
+    .workspace .page-header > div:first-child { min-width:0; }
+    .workspace .page-header > .actions { padding-top:0; }
+  }
+  @media (max-width:740px) {
+    :root { --bento-radius:19px; }
+    .bento-dashboard .analytics, .bento-dashboard .lower { grid-template-columns:minmax(0,1fr); }
+    .bento-dashboard .analytics > section, .bento-dashboard > section { padding:20px; }
+    .bento-dashboard .metrics > a { padding:18px; }
+    .bento-dashboard .metrics .stat-label > .icon { display:none; }
+    .bento-dashboard .ring { margin:16px auto; }
+    .bento-welcome, .bento-launchpad { padding:22px!important; }
+    .bento-shortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .bento-welcome p { margin-bottom:18px; }
+    .workspace .kpi, .workspace .rx-stat-card { padding:17px; }
+    .workspace .rx-stat-card small { font-size:11px; }
+    .workspace .rx-stat-card strong { font-size:25px; }
+    .workspace .page-header .actions :is(.btn,button) { min-height:44px; }
+  }
+  @media (max-width:480px) {
+    :root { --gap:12px; }
+    .workspace main { padding-inline:13px; }
+    .workspace .page-header { align-items:flex-start; }
+    .workspace .page-header > div:first-child { flex-basis:100%; }
+    .workspace .page-description { font-size:12px; }
+    .workspace main section { padding:18px; }
+    .bento-dashboard .metrics > a { padding:15px 13px; }
+    .bento-dashboard .stat-label { gap:7px; font-size:11px; }
+    .bento-dashboard .stat-label i { width:29px; height:29px; border-radius:9px; }
+    .bento-dashboard .stat-label .icon { width:16px; }
+    .bento-dashboard .stat-value strong { font-size:28px; }
+    .bento-dashboard .stat-value { margin:15px 0 10px; }
+    .bento-dashboard .metrics small { font-size:10.5px; }
+    .bento-dashboard .stat-value em { display:block; margin-top:5px; }
+    .bento-dashboard .trend > strong { font-size:30px; }
+    .bento-dashboard .plot { height:165px; gap:8px; margin-right:12px; }
+    .bento-dashboard .tabs a { min-width:36px; padding:6px 8px; }
+    .bento-dashboard .row { gap:10px; }
+    .bento-dashboard .lower .sales-table :is(th,td) { font-size:11px; padding:12px 8px; }
+    .bento-dashboard .bento-card-note { font-size:11px; }
+    .bento-welcome .actions { gap:10px; }
+    .bento-welcome .bento-text-link { padding-inline:0; }
+    .bento-launchpad .row small { display:none; }
+    .bento-shortcuts small { font-size:10px; }
+    .bento-shortcuts a { min-height:70px; }
+    .bento-reorder .item { gap:10px; }
+    .workspace .rx-stat-card { padding:13px 9px; }
+    .workspace .rx-stat-card small { font-size:10px; }
+    .guest .login { padding:26px; }
+  }
+  @media (prefers-reduced-motion:reduce) {
+    .bento-dashboard .metrics > a:hover { transform:none; }
+  }
+  @media (forced-colors:active) {
+    .bento-welcome { border:2px solid CanvasText; }
+    .bento-dashboard .metrics > a, .bento-shortcuts a { border:1px solid ButtonText; }
+    .workspace #navigation [aria-current=page] { outline:2px solid Highlight; }
+  }
+}

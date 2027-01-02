@@ -55,6 +55,8 @@ jobs:
           grep -F 'PASS UI browser suite complete:' ui-artifacts/tests.log
           node tests/controls.cjs 2>&1 | tee ui-artifacts/controls.log
           grep -F 'PASS controls browser suite complete:' ui-artifacts/controls.log
+          node tests/bento.cjs 2>&1 | tee ui-artifacts/bento.log
+          grep -F 'PASS bento browser suite complete:' ui-artifacts/bento.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
