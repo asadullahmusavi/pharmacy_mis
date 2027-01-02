@@ -42,7 +42,7 @@ const check = (condition,label) => {assert.ok(condition,label); checks++; consol
         await page.waitForFunction(() => document.querySelector('#cart-message').textContent.includes('No exact SKU'));
         check((await page.locator('#cart-message').textContent()).includes('No exact SKU'),'unmatched barcode has visible feedback');
         await search.fill('AF-1001'); await search.press('Enter');
-        await page.waitForSelector('#lines [name$="[price]"]');
+        await page.waitForSelector('#lines [name$="[price]"]', {state:'attached'});
         check(await page.locator('#lines [name$="[price]"]').inputValue()==='25','POS submits the per-product quoted price');
         const quantity=page.locator('#lines input[type=number]');
         await quantity.fill('1.5');
