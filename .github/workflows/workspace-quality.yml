@@ -12,6 +12,9 @@ jobs:
   quality:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
     env:
       APP_ENV: testing
       APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
@@ -19,7 +22,7 @@ jobs:
       SESSION_DRIVER: file
       CACHE_STORE: array
       DB_CONNECTION: sqlite
-      DB_DATABASE: ':memory:'
+      DB_DATABASE: /tmp/pharmacy-ui.sqlite
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -28,33 +31,35 @@ jobs:
           extensions: mbstring, dom, xml, fileinfo, gd, pdo_sqlite
           coverage: none
           tools: composer:v2
-      - name: Install locked dependencies
-        run: composer install --no-interaction --prefer-dist --no-progress
-      - name: Prepare isolated review source
+      - name: Install locked dependencies and browser
         run: |
-          mkdir -p "$RUNNER_TEMP/pharmacy-review"
-          git archive HEAD | tar -x -C "$RUNNER_TEMP/pharmacy-review"
-          cp -a vendor "$RUNNER_TEMP/pharmacy-review/vendor"
-          tar -C "$RUNNER_TEMP/pharmacy-review" -czf "$RUNNER_TEMP/pharmacy-review.tar.gz" .
-      - uses: actions/upload-artifact@v4
-        with:
-          name: isolated-review-source
-          path: ${{ runner.temp }}/pharmacy-review.tar.gz
-          retention-days: 1
+          composer install --no-interaction --prefer-dist --no-progress
+          php artisan rx:fonts
+          npm install --prefix "$RUNNER_TEMP/quality-tools" --no-package-lock --no-save playwright@1.57.0
+          "$RUNNER_TEMP/quality-tools/node_modules/.bin/playwright" install --with-deps chromium
       - name: Syntax and compiled views
         run: |
           find app routes config database tests -name '*.php' -print0 | xargs -0 -n1 php -l
           find public tests -type f \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n1 node --check
           php artisan view:cache
           find storage/framework/views -name '*.php' -print0 | xargs -0 -n1 php -l
-      - name: Prescription template integration
+      - name: Workspace integration checks
         run: |
-          set -o pipefail
-          php tests/rx-templates.php | tee "$RUNNER_TEMP/template-integration.log"
-          grep -Fx 'PASS prescription template integration suite complete' "$RUNNER_TEMP/template-integration.log"
+          mkdir -p quality-artifacts
+          php tests/workspace-quality.php 2>&1 | tee quality-artifacts/integration.log
+          grep -Fx 'PASS workspace quality integration suite complete' quality-artifacts/integration.log
+      - name: Browser regressions and responsive checks
+        run: |
+          php tests/ui-fixture.php
+          php artisan serve --no-reload --host=127.0.0.1 --port=5000 > quality-artifacts/server.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:5000/login >/dev/null
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/quality-tools/node_modules/playwright" node tests/workspace-quality.cjs 2>&1 | tee quality-artifacts/browser.log
+          grep -F 'PASS workspace quality browser suite complete:' quality-artifacts/browser.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: workspace-quality-results
-          path: ${{ runner.temp }}/template-integration.log
+          path: quality-artifacts/
           retention-days: 14

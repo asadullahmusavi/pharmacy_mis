@@ -1,4 +1,4 @@
-param([string]$ProjectPath = 'D:\pharmacy_mis', [ValidateRange(1024,65535)][int]$Port = 5000)
+param([string]$ProjectPath = (Split-Path -Parent $PSScriptRoot), [ValidateRange(1024,65535)][int]$Port = 5000)
 $ErrorActionPreference = 'Stop'
 $repo = 'https://github.com/asadullahmusavi/pharmacy_mis.git'
 Get-Command git -ErrorAction Stop | Out-Null
@@ -14,6 +14,11 @@ if ($LASTEXITCODE -ne 0 -or $origin -notmatch '^(https://github\.com/|git@github
 if ((git branch --show-current) -ne 'main') { throw 'Select main first; no branch was changed.' }
 $dirty = git status --porcelain
 if ($LASTEXITCODE -ne 0 -or $dirty) { throw 'Save your local changes first. Nothing was reset or stashed.' }
+# Do not replace files underneath a running local server. Never terminate it automatically.
+$listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProperties().GetActiveTcpListeners()
+if ($listeners | Where-Object { $_.Port -eq $Port }) {
+    throw "Port $Port is in use. Stop the previous server with Ctrl+C before updating; no process was killed."
+}
 git fetch origin main
 if ($LASTEXITCODE -ne 0) { throw 'Fetch failed.' }
 git merge --ff-only origin/main

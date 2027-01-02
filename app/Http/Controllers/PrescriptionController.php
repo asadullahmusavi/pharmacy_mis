@@ -20,10 +20,39 @@ class PrescriptionController
         if(!$user->allows('prescriptions.all')) $query->where('s.user_id',$user->id);
         return $query;
     }
-    public function index()
+    public function index(?Request $request = null)
     {
-        $records=$this->records()->latest('r.id')->paginate(25);
-        return response()->view('prescriptions',compact('records'))->header('Cache-Control','private, no-store');
+        $request ??= request();
+        $filters=$request->validate([
+            'q'=>'nullable|string|max:80', 'status'=>'nullable|in:all,draft,verified',
+            'page'=>'nullable|integer|min:1',
+        ]);
+        $query=$this->records();
+        // Summaries use exactly the same access scope as the rows; never leak other staff's records.
+        $summary=(clone $query)->select([])->selectRaw(
+            'COUNT(*) as total, COALESCE(SUM(CASE WHEN r.verified_at IS NULL THEN 1 ELSE 0 END), 0) as draft'
+        )->first();
+        $counts=['total'=>(int)$summary->total,'draft'=>(int)$summary->draft,
+            'verified'=>(int)$summary->total-(int)$summary->draft];
+        $term=trim($filters['q']??'');
+        if($term!=='') {
+            // Treat wildcard characters literally, consistently in SQLite and MySQL.
+            $like='%'.str_replace(['!','%','_'],['!!','!%','!_'],$term).'%';
+            $query->where(function($search) use($term,$like) {
+                $search->whereRaw("r.reference LIKE ? ESCAPE '!'",[$like]);
+                if(preg_match('/^(?:RX-|BILL[- #]*|#)?([0-9]{1,18})$/i',$term,$match)) {
+                    $number=(int)$match[1];
+                    if(str_starts_with(strtoupper($term),'RX-')) $search->orWhere('r.id',$number);
+                    elseif(str_starts_with(strtoupper($term),'BILL')) $search->orWhere('r.sale_id',$number);
+                    else $search->orWhere('r.id',$number)->orWhere('r.sale_id',$number);
+                }
+            });
+        }
+        if(($filters['status']??'all')==='draft') $query->whereNull('r.verified_at');
+        if(($filters['status']??'all')==='verified') $query->whereNotNull('r.verified_at');
+        $records=$query->latest('r.id')->paginate(25)->appends(array_intersect_key($filters,array_flip(['q','status'])));
+        return response()->view('prescriptions',compact('records','counts','filters'))
+            ->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
     public function show(Request $request,int $id)
     {

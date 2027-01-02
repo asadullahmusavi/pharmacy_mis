@@ -12,6 +12,18 @@ $listeners = [System.Net.NetworkInformation.IPGlobalProperties]::GetIPGlobalProp
 if ($listeners | Where-Object { $_.Port -eq $Port }) {
     throw "Port $Port is already occupied. Stop the relevant server yourself; no process was killed."
 }
+# Fail before installing packages or changing the database when PHP is incomplete.
+$phpVersion = & php -r 'echo PHP_VERSION;'
+if ($LASTEXITCODE -ne 0 -or [version]($phpVersion -replace '-.*$','') -lt [version]'8.2.0') {
+    throw 'PHP 8.2 or newer is required. Check which PHP executable is on PATH.'
+}
+$phpModules = @(& php -m)
+if ($LASTEXITCODE -ne 0) { throw 'Cannot inspect PHP extensions. Run php --ini to check your configuration.' }
+$missingModules = @('pdo_mysql','mbstring','openssl','dom','xml','fileinfo','zip') | Where-Object { $phpModules -notcontains $_ }
+if ($missingModules) {
+    throw ('Enable these PHP extensions before starting: ' + ($missingModules -join ', ') + '. Run php --ini to locate the active php.ini.')
+}
+if ($phpModules -notcontains 'gd') { Write-Warning 'PHP GD is missing. Logo upload needs GD; other template functions remain available.' }
 $install = @('install','--no-interaction','--prefer-dist','--optimize-autoloader')
 if (Get-Command composer -CommandType Application -ErrorAction SilentlyContinue) {
     Invoke-PharmacyCommand composer $install

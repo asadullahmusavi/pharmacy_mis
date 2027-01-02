@@ -2,8 +2,8 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><meta name="theme-color" content="#087f75">
 <title>@if($errors->any())Action needs attention · @endif{{ $title }} · Pharmacy MIS</title>
-<link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/app.css?v=3"><link rel="stylesheet" href="/workspace.css?v=1"><link rel="stylesheet" href="/controls.css?v=1">
-<script defer src="/app.js?v=3"></script><script defer src="/workspace.js?v=1"></script><script defer src="/controls.js?v=1"></script>
+<link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/app.css?v=3"><link rel="stylesheet" href="/workspace.css?v=1"><link rel="stylesheet" href="/controls.css?v=1"><link rel="stylesheet" href="/experience.css?v=1">
+<script defer src="/app.js?v=3"></script><script defer src="/workspace.js?v=1"></script><script defer src="/controls.js?v=1"></script><script defer src="/experience.js?v=1"></script>
 </head><body class="{{ auth()->check()?'workspace':'guest' }}">
 <a class="skip-link" href="#main-content">Skip to main content</a><div class="loading" aria-hidden="true"></div>
 @auth
@@ -12,7 +12,7 @@ $groups=[
 'Daily workspace'=>['/'=>['Overview','layout-dashboard',null],'/pos'=>['Point of sale','shopping-cart','sales.create'],'/sales'=>['Sales reports','chart-no-axes-combined','sales.view'],'/inventory'=>['Inventory','boxes','inventory.view']],
 'Stock & purchasing'=>['/purchases'=>['Purchases','truck','purchases.view'],'/stock'=>['Batch register','package-plus','stock.view'],'/stock-ledger'=>['Stock ledger','boxes','stock.view'],'/suppliers'=>['Suppliers','truck','suppliers.view']],
 'Finance & records'=>['/finance'=>['Finance','chart-no-axes-combined','finance.view'],'/prescriptions'=>['Prescriptions','clipboard-list','prescriptions.manage'],'/notifications'=>['Notifications','bell',null]],
-'Administration'=>['/staff'=>['Staff & permissions','clipboard-list','users.manage'],'/print-settings'=>['Print settings','printer','settings.manage'],'/access-audit'=>['Access audit','clipboard-list','audit.view']]];
+'Administration'=>['/prescription-templates'=>['Template studio','printer','settings.manage'],'/staff'=>['Staff & permissions','clipboard-list','users.manage'],'/print-settings'=>['Print settings','printer','settings.manage'],'/access-audit'=>['Access audit','clipboard-list','audit.view']]];
 $initials=collect(explode(' ',auth()->user()->name))->filter()->take(2)->map(fn($n)=>mb_strtoupper(mb_substr($n,0,1)))->implode('');
 @endphp
 <aside aria-label="Pharmacy workspace"><x-brand/><button class="menu-toggle quiet" type="button" aria-expanded="false" aria-controls="navigation" aria-label="Toggle navigation"><x-icon name="menu"/></button>

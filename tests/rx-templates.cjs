@@ -7,6 +7,8 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log('PASS '+label);checks++
  const browser=await chromium.launch();
  const context=await browser.newContext({viewport:{width:1500,height:1100},reducedMotion:'reduce'});
  const page=await context.newPage();page.setDefaultTimeout(20000);
+ // These deliberate navigations discard editor drafts after inspecting the preview.
+ page.on('dialog',dialog=>dialog.type()==='beforeunload'?dialog.accept():dialog.dismiss());
  const errors=[];page.on('pageerror',e=>errors.push(e.message));fs.mkdirSync('rx-artifacts',{recursive:true});
  async function login(email='ui.manager@example.test'){
   await page.goto(base+'/login');await page.locator('[name=email]').fill(email);

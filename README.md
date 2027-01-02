@@ -50,6 +50,12 @@ After a cash sale, choose **Print bill**. Reopen bills from Sales reports. Choos
 
 Dashboard sales trends use Kabul calendar days including today; select 7D, 14D or 30D and hover/focus/tap for exact amounts. Low-stock counts use only usable batches, with empty products counted separately.
 
+## Prescription workspace and template studio
+
+Prescriptions now has permission-scoped status totals, reference/copy-ID/bill-number search, and draft/verified filters. Search only non-identifying references, not patient names or phone numbers. The entry page has step navigation, entry-completion progress, explicit medicine inclusion and character counts. Progress means fields are filled, not that clinical information is correct.
+
+Managers can open **Template studio** directly from the sidebar. Saved templates support literal name search, active/archived filters and pagination. The editor distinguishes unsaved edits from preview success, warns before discarding edits, marks old previews stale, rejects login/error pages as previews, and can refresh an expired session after sign-in in another tab without replacing the draft. Browser drafts are not persisted. See **[docs/WORKSPACE-UX.md](docs/WORKSPACE-UX.md)** for workflows, verification and limitations.
+
 ## Maintenance and testing
 
 Keep encrypted MySQL and .env backups separately, outside Git, and test restore on an isolated instance. For example, with a protected backup directory and a unique filename:
@@ -59,6 +65,8 @@ mysqldump -u root -p --single-transaction --result-file=D:\Backups\pharmacy-YYYY
 ```
 
 Run **php tests/erp-math.php** for dependency-free allocation tests and **php tests/erp.php** for checkout and ERP integration tests using in-memory SQLite. For MySQL, create an empty **pharmacy_mis_test**, then run **php tests/erp.php --mysql**; the guard rejects populated or differently named databases. Tests leave records only in that test database. Never use a live database for tests.
+
+Run **php tests/workspace-quality.php** for isolated workspace/search regressions. The workspace quality workflow additionally runs browser session-recovery, save, mobile-width and no-JavaScript filter tests with fictional fixtures.
 
 GitHub Actions verifies PHP 8.2/8.4 with SQLite/MySQL, PHP/JS syntax, Blade views, PowerShell parsing and the login page on port 5000. Also run **composer audit**, **php artisan migrate:status** and check storage/logs. Maintain schema history with new migrations; the ERP migration refuses rollback after posted records exist.
 

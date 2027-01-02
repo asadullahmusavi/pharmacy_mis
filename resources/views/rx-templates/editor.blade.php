@@ -1,13 +1,14 @@
 @extends('layout',['title'=>$template?'Edit prescription template':'Create prescription template'])
 @section('content')
-<link rel="stylesheet" href="/rx-studio.css?v=1"><script defer src="/rx-studio.js?v=3"></script>
+<link rel="stylesheet" href="/rx-studio.css?v=1"><script defer src="/rx-studio.js?v=4"></script>
 @php
 $values=array_replace($design,collect(old())->only(array_keys($design))->all());
 $usesCustom=in_array('custom',[$values['title_font'],$values['body_font']],true);
 @endphp
 <div class="quick-links"><a href="/prescription-templates">← Template library</a><a href="#template-help">How to use / رهنمای استفاده</a>@if($template && $template->is_active && auth()->user()->allows('documents.print'))<a href="/prescription-templates/{{ $template->id }}/print">Print saved blank pad</a>@endif</div>
+<div class="rx-editor-toolbar"><div><span class="tag" id="rx-design-state">{{ $template?'Saved revision v'.$template->version:'New unsaved design' }}</span><small>Preview changes the design only. Save creates a revision.</small></div><div class="actions"><a class="btn secondary" href="#rx-editor-settings">Edit settings</a><a class="btn secondary" href="#rx-preview-panel">Jump to preview</a><a class="btn secondary" href="#rx-template-save">Review &amp; save</a></div></div>
 <div class="rx-studio-grid">
-<section class="rx-editor"><form id="rx-template-form" method="post" action="{{ $template?'/prescription-templates/'.$template->id:'/prescription-templates' }}" enctype="multipart/form-data" data-presets="{{ json_encode($presets) }}">
+<section class="rx-editor" id="rx-editor-settings"><form id="rx-template-form" method="post" action="{{ $template?'/prescription-templates/'.$template->id:'/prescription-templates' }}" enctype="multipart/form-data" data-presets="{{ json_encode($presets) }}" data-has-errors="{{ $errors->any()?'1':'0' }}">
 @csrf
 <input type="hidden" name="version" value="{{ old('version',$template->version??0) }}">
 @if($template)<input type="hidden" name="template_id" value="{{ $template->id }}">@endif
@@ -56,11 +57,11 @@ $usesCustom=in_array('custom',[$values['title_font'],$values['body_font']],true)
 <div class="fields form-grid-2"><label>Telephone<input name="phone" maxlength="50" value="{{ $values['phone'] }}"></label><label>Email<input name="email" maxlength="100" value="{{ $values['email'] }}"></label></div>
 <label>Administrative footer note / یادداشت<input name="footer_note" maxlength="220" dir="auto" value="{{ $values['footer_note'] }}" placeholder="e.g. Please bring this record to your next visit."></label><p class="helper">Use this for contact/visit guidance, not generic dosing instructions. Patient-specific directions are transcribed and verified separately.</p>
 </details>
-<div class="rx-editor-group"><h2>6. Save this design</h2><div class="fields form-grid-2"><label>Status<select name="is_active"><option value="1" @selected((string)old('is_active',(int)($template->is_active??1))==='1')>Active</option><option value="0" @selected((string)old('is_active',(int)($template->is_active??1))==='0')>Archived</option></select></label><label>Default for new copies<select name="is_default"><option value="0" @selected(!(bool)old('is_default',$template->is_default??false))>No</option><option value="1" @selected((bool)old('is_default',$template->is_default??false))>Yes</option></select></label></div>
+<div class="rx-editor-group" id="rx-template-save"><h2>6. Save this design</h2><div class="fields form-grid-2"><label>Status<select name="is_active"><option value="1" @selected((string)old('is_active',(int)($template->is_active??1))==='1')>Active</option><option value="0" @selected((string)old('is_active',(int)($template->is_active??1))==='0')>Archived</option></select></label><label>Default for new copies<select name="is_default"><option value="0" @selected(!(bool)old('is_default',$template->is_default??false))>No</option><option value="1" @selected((bool)old('is_default',$template->is_default??false))>Yes</option></select></label></div>
 <label class="check"><input type="checkbox" name="identity_confirmed" value="1" required>I am authorized to use this identity, logo and installed fonts; no signature or seal has been fabricated.</label><label>Your manager password<input name="actor_password" type="password" autocomplete="current-password" required></label>
 <div class="form-actions"><button type="button" class="secondary" id="rx-preview-button">Refresh preview</button><button type="submit">Save template</button></div><p class="helper">Saving creates a new revision. Existing verified copies are never changed.</p></div>
 </form></section>
-<div class="rx-preview-panel"><div class="rx-preview-top"><div><b>Live print preview</b><small>Fictional placeholders only · not a patient record</small></div><span id="rx-preview-state" role="status">Preparing…</span></div><p id="rx-preview-error" class="notice bad" role="alert" hidden></p><iframe id="rx-preview-frame" title="Prescription template live preview" sandbox="allow-scripts allow-same-origin allow-modals" referrerpolicy="no-referrer"></iframe></div>
+<div class="rx-preview-panel" id="rx-preview-panel"><div class="rx-preview-top"><div><b>Live print preview</b><small>Fictional placeholders only · not a patient record</small></div><span id="rx-preview-state" role="status" aria-live="polite">Preview requires JavaScript</span></div><p id="rx-preview-error" class="notice bad" role="alert" hidden></p><p id="rx-preview-stale" class="rx-preview-stale" hidden>The displayed preview is not current. Refresh it before reviewing your design.</p><p id="rx-preview-recovery" class="helper" hidden><a href="/login" target="_blank" rel="noopener noreferrer">Sign in in another tab</a>, then use Refresh preview. Your entries remain here.</p><noscript><p class="notice warn">Live preview requires JavaScript. You can still save this form, then open the saved blank pad to inspect it.</p></noscript><iframe id="rx-preview-frame" title="Prescription template live preview" sandbox="allow-scripts allow-same-origin allow-modals" referrerpolicy="no-referrer"></iframe></div>
 </div>
 @include('rx-templates.help')
 @endsection
