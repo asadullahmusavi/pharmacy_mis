@@ -1,0 +1,38 @@
+name: Font source verification
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify official font distributions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/font-source" font-source-results
+          cd "$RUNNER_TEMP/font-source"
+          curl -fLsS --retry 2 --max-time 45 https://deb.debian.org/debian/pool/main/f/fonts-farsiweb/fonts-farsiweb_0.4.dfsg.orig.tar.xz -o source.tar.xz
+          tar -xf source.tar.xz
+          find . -type f \( -iname '*titr*' -o -name 'COPYING' \) -exec sha256sum {} \; | tee "$GITHUB_WORKSPACE/font-source-results/debian-hashes.txt"
+          curl -fLsS --retry 2 --max-time 45 https://sources.debian.org/data/main/f/fonts-farsiweb/0.4.dfsg-13/titr.ttf -o direct-titr.ttf
+          sha256sum direct-titr.ttf | tee -a "$GITHUB_WORKSPACE/font-source-results/debian-hashes.txt"
+          file direct-titr.ttf | tee -a "$GITHUB_WORKSPACE/font-source-results/debian-hashes.txt"
+          cd "$GITHUB_WORKSPACE"
+          git archive --format=tar.gz HEAD > "$RUNNER_TEMP/review-source.tar.gz"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: font-source-checks
+          path: font-source-results/
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: source-review
+          path: ${{ runner.temp }}/review-source.tar.gz
+          retention-days: 1
