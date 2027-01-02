@@ -44,7 +44,12 @@ refuses(fn()=>$templateController->index(asRequest($cashier,'/prescription-templ
 auth()->setUser($manager);
 $data=$viewData($rxController->index(asRequest($manager,'/prescriptions')));
 verify($data['counts']['total']===DB::table('prescriptions')->count(),'authorized manager sees complete record count');
-$template=RxTemplates::preset('classic')+['name'=>'UX-PAD_%!','version'=>0,'is_active'=>1,'is_default'=>0,'actor_password'=>'Controls-manager-test-2027!','identity_confirmed'=>1];
+// Override the blank preset identity; a template name is not a clinic identity.
+$template=array_replace(RxTemplates::preset('classic'),[
+    'name'=>'UX-PAD_%!', 'name_en'=>'Synthetic clinic fixture - not a provider',
+    'version'=>0,'is_active'=>1,'is_default'=>0,
+    'actor_password'=>'Controls-manager-test-2027!','identity_confirmed'=>1,
+]);
 $designId=RxTemplates::save($manager,$template);
 foreach(['%', '_%', '%!', 'UX-PAD_%!'] as $term) {
     $data=$viewData($templateController->index(asRequest($manager,'/prescription-templates',['q'=>$term])));
