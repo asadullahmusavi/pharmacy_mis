@@ -1,0 +1,60 @@
+name: Workspace quality verification
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pharmacy-quality-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      APP_DEBUG: 'true'
+      SESSION_DRIVER: file
+      CACHE_STORE: array
+      DB_CONNECTION: sqlite
+      DB_DATABASE: ':memory:'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, dom, xml, fileinfo, gd, pdo_sqlite
+          coverage: none
+          tools: composer:v2
+      - name: Install locked dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare isolated review source
+        run: |
+          mkdir -p "$RUNNER_TEMP/pharmacy-review"
+          git archive HEAD | tar -x -C "$RUNNER_TEMP/pharmacy-review"
+          cp -a vendor "$RUNNER_TEMP/pharmacy-review/vendor"
+          tar -C "$RUNNER_TEMP/pharmacy-review" -czf "$RUNNER_TEMP/pharmacy-review.tar.gz" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: isolated-review-source
+          path: ${{ runner.temp }}/pharmacy-review.tar.gz
+          retention-days: 1
+      - name: Syntax and compiled views
+        run: |
+          find app routes config database tests -name '*.php' -print0 | xargs -0 -n1 php -l
+          find public tests -type f \( -name '*.js' -o -name '*.cjs' \) -print0 | xargs -0 -n1 node --check
+          php artisan view:cache
+          find storage/framework/views -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Prescription template integration
+        run: |
+          set -o pipefail
+          php tests/rx-templates.php | tee "$RUNNER_TEMP/template-integration.log"
+          grep -Fx 'PASS prescription template integration suite complete' "$RUNNER_TEMP/template-integration.log"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workspace-quality-results
+          path: ${{ runner.temp }}/template-integration.log
+          retention-days: 14
