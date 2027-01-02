@@ -57,6 +57,7 @@ function check(condition, message) { assert.ok(condition, message); console.log(
         await visit('/pos');
         await page.getByRole('searchbox',{name:'Search or scan',exact:true}).fill('AF-1001');
         await page.getByRole('searchbox',{name:'Search or scan',exact:true}).press('Enter');
+        await page.waitForFunction(() => document.querySelector('#total').textContent === '25 AFN');
         check(await page.locator('#total').textContent() === '25 AFN', 'barcode adds the expected item');
         await page.locator('#exact-cash').click();
         check(await page.locator('[name=paid]').inputValue() === '25', 'exact cash equals the sale total');
@@ -94,6 +95,7 @@ function check(condition, message) { assert.ok(condition, message); console.log(
         await row.locator('[name$="[expiry]"]').fill(future);
         await row.locator('[name$="[cost]"]').fill('20');
         await row.locator('[name$="[qty]"]').fill('3');
+        await purchase.locator('[name$="[discount]"]').last().fill('0');
         await purchase.locator('[name=freight]').fill('5');
         check((await page.locator('#purchase-preview').textContent()).includes('Total 80 AFN'), 'purchase preview includes discounts and freight');
         await purchase.getByRole('button',{name:'Review purchase',exact:true}).click();

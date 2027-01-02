@@ -3,16 +3,17 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><meta name="theme-color" content="#087f75">
 <title>@if($errors->any())Action needs attention · @endif{{ $title }} · Pharmacy MIS</title>
 <link rel="preload" href="/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/app.css?v=3"><link rel="stylesheet" href="/workspace.css?v=1"><link rel="stylesheet" href="/controls.css?v=1"><link rel="stylesheet" href="/experience.css?v=2">
-<link rel="stylesheet" href="/bento.css?v=1" media="screen">
-<script defer src="/app.js?v=4"></script>@if(request()->is('pos'))<script defer src="/sales-cart.js?v=1"></script>@endif<script defer src="/workspace.js?v=1"></script><script defer src="/controls.js?v=1"></script><script defer src="/experience.js?v=1"></script>
+<link rel="stylesheet" href="/bento.css?v=1" media="screen"><link rel="stylesheet" href="/operations.css?v=1" media="screen">
+<script defer src="/app.js?v=5"></script>@if(request()->is('pos'))<script defer src="/sales-cart.js?v=2"></script>@endif<script defer src="/workspace.js?v=1"></script><script defer src="/controls.js?v=1"></script><script defer src="/experience.js?v=1"></script><script defer src="/operations.js?v=1"></script>
 </head><body class="{{ auth()->check()?'workspace':'guest' }}">
 <a class="skip-link" href="#main-content">Skip to main content</a><div class="loading" aria-hidden="true"></div>
 @auth
 @php
 $groups=[
 'Daily workspace'=>['/'=>['Overview','layout-dashboard',null],'/pos'=>['Point of sale','shopping-cart','sales.create'],'/sales'=>['Sales reports','chart-no-axes-combined','sales.view'],'/inventory'=>['Inventory','boxes','inventory.view']],
-'Stock & purchasing'=>['/purchases'=>['Purchases','truck','purchases.view'],'/stock'=>['Batch register','package-plus','stock.view'],'/stock-ledger'=>['Stock ledger','boxes','stock.view'],'/suppliers'=>['Suppliers','truck','suppliers.view']],
+'Stock & purchasing'=>['/shelves'=>['Shelves & locations','boxes','stock.view'],'/stock-losses'=>['Damaged & lost stock','package','stock.view'],'/drug-recovery'=>['Archive & deletion','clipboard-list','inventory.archive'],'/purchases'=>['Purchases','truck','purchases.view'],'/stock'=>['Batch register','package-plus','stock.view'],'/stock-ledger'=>['Stock ledger','boxes','stock.view'],'/suppliers'=>['Suppliers','truck','suppliers.view']],
 'Finance & records'=>['/finance'=>['Finance','chart-no-axes-combined','finance.view'],'/prescriptions'=>['Prescriptions','clipboard-list','prescriptions.manage'],'/notifications'=>['Notifications','bell',null]],
+'People & access'=>['/attendance'=>['Attendance','clock-3','attendance.self'],'/roles'=>['Roles & permissions','clipboard-list','roles.manage']],
 'Administration'=>['/prescription-templates'=>['Template studio','printer','settings.manage'],'/staff'=>['Staff & permissions','clipboard-list','users.manage'],'/print-settings'=>['Print settings','printer','settings.manage'],'/access-audit'=>['Access audit','clipboard-list','audit.view']]];
 $initials=collect(explode(' ',auth()->user()->name))->filter()->take(2)->map(fn($n)=>mb_strtoupper(mb_substr($n,0,1)))->implode('');
 @endphp
@@ -33,7 +34,8 @@ $initials=collect(explode(' ',auth()->user()->name))->filter()->take(2)->map(fn(
 <button type="button" id="notification-bell" class="notification-bell" aria-haspopup="dialog" aria-controls="notification-panel" aria-expanded="false" aria-label="Notifications"><x-icon name="bell"/><span id="notification-badge" hidden>0</span></button></div>
 <dialog id="find" aria-labelledby="find-title"><div class="row"><h2 id="find-title">Find a page or product</h2><button type="button" class="quiet" data-close aria-label="Close search"><x-icon name="x"/></button></div>
 @if(auth()->user()->allows('inventory.view'))<form action="/inventory" method="get"><label><input autofocus name="q" type="search" maxlength="120" placeholder="Product name, SKU or page" aria-label="Product name, SKU or page"></label><button class="lookup">Search</button></form>@else<form action="/" method="get"><label><input name="q" type="search" placeholder="Find an available page" aria-label="Find an available page"></label><button class="lookup">Home</button></form>@endif
-<div id="matches"></div></dialog>
+@if(auth()->user()->allows('inventory.view'))<h3>Medicines in your inventory</h3><p id="drug-search-status" class="helper" role="status">Search name, generic name, SKU, barcode or shelf.</p><div id="drug-matches" class="ops-drug-results" data-can-sell="{{ (int)auth()->user()->allows('sales.create') }}"></div>@endif
+<h3>Workspace pages</h3><div id="matches"></div></dialog>
 <dialog id="notification-panel" aria-labelledby="notification-title"><div class="row"><h2 id="notification-title">Notifications</h2><button type="button" class="quiet" data-close aria-label="Close notifications"><x-icon name="x"/></button></div>
 <div class="notice-tabs"><button type="button" data-notice-filter="all" aria-pressed="true">All</button><button type="button" data-notice-filter="unread" aria-pressed="false">Unread</button><button type="button" class="quiet" id="notice-read-all">Mark all read</button></div>
 <p id="notice-message" class="helper" role="status">Loading your inbox…</p><div id="notice-list" aria-busy="false"></div><a class="inbox-footer" href="/notifications">See all notifications →</a>
@@ -52,5 +54,6 @@ $initials=collect(explode(' ',auth()->user()->name))->filter()->take(2)->map(fn(
 @auth<footer class="workspace-footer">Pharmacy MIS<span>Whole AFN · Asia/Kabul · {{ now()->format('d M Y') }}</span></footer>@endauth
 </main>
 <dialog id="action-review" aria-labelledby="action-review-title" aria-describedby="action-review-note"><div class="row"><h2 id="action-review-title">Review before posting</h2><button type="button" class="quiet" data-close aria-label="Close review"><x-icon name="x"/></button></div><p id="action-review-note">Check the details carefully. Posted financial and stock records cannot be edited here.</p><div id="action-review-details"></div><div class="dialog-actions"><button type="button" class="secondary" data-close>Back to edit</button><button type="button" id="action-post">Confirm and post</button></div></dialog>
+<dialog id="ops-confirm" aria-labelledby="ops-confirm-title"><h2 id="ops-confirm-title">Review action</h2><p id="ops-confirm-text"></p><p class="helper">Confirm only after checking the selected record and its details.</p><div class="dialog-actions"><button type="button" class="secondary" data-close>Back to edit</button><button type="button" id="ops-confirm-post">Confirm action</button></div></dialog>
 <div id="ui-announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></div>
 </body></html>

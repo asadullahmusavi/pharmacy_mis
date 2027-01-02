@@ -123,6 +123,7 @@ class Erp
             }
             $net=0; $units=0; $keys=[];
             foreach($data['lines'] as $line) {
+                if (DB::table('products')->where('id',$line['product_id'])->whereNotNull('archived_at')->exists()) self::reject('Restore the archived drug before receiving stock.');
                 $key=$line['product_id'].'|'.strtolower(trim($line['lot']));
                 if(isset($keys[$key]) || trim($line['lot'])==='') self::reject('Each product/lot must appear only once and have a lot reference.');
                 $keys[$key]=true;
@@ -169,14 +170,16 @@ class Erp
     public static function withdraw(User $user,array $input): void
     {
         $user->requirePermission('stock.withdraw');
-        $data=Validator::make($input,['token'=>'required|uuid','batch_id'=>'required|integer|exists:batches,id','qty'=>'required|integer|between:1,1000000000','reason'=>'required|string|min:3|max:150'])->validate();
+        if (isset($input['reason']) && is_string($input['reason'])) $input['reason']=trim($input['reason']);
+        $data=Validator::make($input,['token'=>'required|uuid','batch_id'=>'required|integer|exists:batches,id','qty'=>'required|integer|between:1,1000000000','reason'=>'required|string|min:3|max:150','kind'=>'sometimes|required|in:damaged,expired,recalled,other','disposal_reference'=>'nullable|string|max:80'])->validate();
         self::transaction($user,function() use($user,$data) {
             if(DB::table('stock_movements')->where('reference','withdraw:'.$data['token'])->exists()) self::reject('This withdrawal has already been posted.');
             $batch=DB::table('batches')->lockForUpdate()->find($data['batch_id']); $qty=(int)$data['qty'];
             if($qty>$batch->stock) self::reject('Withdrawal exceeds the batch quantity.');
+            if (($data['kind']??'other')==='expired' && substr($batch->expiry,0,10)>today()->toDateString()) self::reject('This batch has not expired. Select the correct loss category.');
             $cost=self::issue((int)$batch->product_id,$qty);
             DB::table('batches')->where('id',$batch->id)->decrement('stock',$qty);
-            DB::table('withdrawals')->insert(['batch_id'=>$batch->id,'qty'=>$qty,'reason'=>$data['reason'],'user_id'=>$user->id,'removed'=>now()]);
+            DB::table('withdrawals')->insert(['batch_id'=>$batch->id,'qty'=>$qty,'reason'=>$data['reason'],'user_id'=>$user->id,'removed'=>now(),'kind'=>$data['kind']??'other','disposal_reference'=>$data['disposal_reference']??null]);
             self::movement($user,(int)$batch->product_id,(int)$batch->id,'withdraw:'.$data['token'],-$qty,-$cost,$data['reason']);
             self::post($user,'withdrawal',$data['token'],$data['reason'],[5100=>$cost,1200=>-$cost]);
         });

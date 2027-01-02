@@ -24,6 +24,10 @@ class Staff
             'denied_permissions'=>'array', 'denied_permissions.*'=>['string','distinct',Rule::in(array_keys(Access::LABELS))],
             'password'=>[$id ? 'nullable' : 'required','string','min:12','max:72','confirmed'],
             'actor_password'=>'required|string',
+            'permission_role_id'=>'nullable|integer|exists:permission_roles,id',
+            'employee_code'=>['nullable','string','max:30','regex:/^[A-Za-z0-9_-]+$/',Rule::unique('users')->ignore($id)],
+            'department'=>'nullable|string|max:80','job_title'=>'nullable|string|max:80',
+            'employment_started'=>'nullable|date_format:Y-m-d','employment_status'=>'sometimes|required|in:active,leave,terminated',
         ])->validate();
         if (! Hash::check($data['actor_password'], $actor->password)) {
             throw ValidationException::withMessages(['actor_password'=>'Your current password is incorrect.']);
@@ -43,6 +47,17 @@ class Staff
                 $managers = User::where('is_active',true)->get()->filter(fn ($u)=>$u->manager());
                 if ($managers->count() <= 1) throw ValidationException::withMessages(['profile'=>'Keep at least one active manager.']);
             }
+            $roleId=array_key_exists('permission_role_id',$data)?$data['permission_role_id']:($id?$user->permission_role_id:null);
+            if ($roleId) {
+                $template=\App\Models\PermissionRole::lockForUpdate()->findOrFail($roleId);
+                if (!$template->is_active || $template->base_profile!==$data['profile'] || $data['profile']==='manager') Erp::reject('Choose an active permission template with the same base role. Managers cannot use restricted templates.');
+            }
+            if (($data['employment_status']??'active')==='terminated' && $data['is_active']) Erp::reject('A terminated employee must have an inactive account.');
+            $user->permission_role_id=$roleId;
+            foreach (['employee_code','department','job_title','employment_started'] as $field) {
+                if (array_key_exists($field,$data)) $user->$field=$data[$field] ?: null;
+            }
+            if (isset($data['employment_status'])) $user->employment_status=$data['employment_status'];
             $user->name = $data['name'];
             $user->email = mb_strtolower(trim($data['email']));
             $user->role = $data['profile'] === 'manager' ? 'manager' : 'cashier';
@@ -55,6 +70,7 @@ class Staff
             $user->save();
             Access::audit($actor, $user->id, $id ? 'staff.updated' : 'staff.created', [
                 'before'=>$old, 'after'=>['profile'=>$user->profile(),'active'=>$user->is_active,'denied'=>$denied],
+                'permission_role_id'=>$roleId,'employee_code'=>$user->employee_code,'employment_status'=>$user->employment_status,
                 'password_changed'=>! empty($data['password']),
             ]);
             Notices::put($user->id, 'access:'.$user->access_version, 'inventory.view', 'access',

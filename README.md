@@ -79,3 +79,12 @@ GitHub Actions verifies PHP 8.2/8.4 with SQLite/MySQL, PHP/JS syntax, Blade view
 The loopback development server is not production hosting. Arrange qualified review of dispensing rules, fiscal receipts, prescription controls, backups, privacy, access control and deployment before live use. There is no clinical decision support, automated prescription validation, insurance or controlled-drug register.
 
 Design references: Farmaku and PharmaFlow BD dashboard concepts. Local icons use Lucide under public/LUCIDE-LICENSE.txt; local font licensing is retained in public/INTER-LICENSE.txt.
+
+## Drug search, barcode checkout, shelves and employees
+
+See **[docs/OPERATIONS.md](docs/OPERATIONS.md)** for global medicine search, registered
+barcode scanning, shelf locations, damaged-stock posting, safe archive/deletion,
+permission templates, employee master records and attendance. These features use
+one incremental migration; back up your database and `.env` before updating.
+A valid barcode checksum is not proof of authenticity. Posted transaction history
+is never deleted by the catalog recovery tools.

@@ -12,13 +12,16 @@ class Catalog
         return DB::table('units')->where('label', $label)->value('id');
     }
 
-    public static function products()
+    public static function products(bool $includeArchived = false)
     {
         $stock = DB::table('batches')->where('expiry', '>=', today()->addDay()->toDateString())
             ->selectRaw('product_id, sum(stock) as units')->groupBy('product_id');
+        $codes=DB::table('product_barcodes')->select('product_id','code')->get()->groupBy('product_id');
         return DB::table('products')->join('units as u', 'u.id', '=', 'products.unit_id')
+            ->leftJoin('shelves as shelf','shelf.id','=','products.shelf_id')
+            ->when(!$includeArchived,fn($q)=>$q->whereNull('products.archived_at'))
             ->leftJoinSub($stock, 'available', 'products.id', '=', 'available.product_id')
-            ->selectRaw('products.*, u.label as unit, coalesce(available.units,0) as stock')->orderBy('name')->orderBy('products.id')->get();
+            ->selectRaw('products.*, u.label as unit, shelf.code as shelf, coalesce(available.units,0) as stock')->orderBy('name')->orderBy('products.id')->get()->map(function($p) use($codes) { $p->barcodes=($codes[$p->id]??collect())->pluck('code')->all(); return $p; });
     }
 
     // Shared, expiry-aware planning. Call only where all-stock/all-sales reads are allowed.
@@ -32,7 +35,8 @@ class Catalog
         return DB::table('batches as b')->join('products as p', 'p.id', '=', 'b.product_id')
             ->join('units as u', 'u.id', '=', 'p.unit_id')
             ->join('suppliers as s', 's.id', '=', 'b.supplier_id')
-            ->select('b.*', 'p.name', 'u.label as unit', 's.name as supplier')->orderBy('expiry')->orderBy('b.id');
+            ->leftJoin('shelves as bs','bs.id','=','b.shelf_id')->leftJoin('shelves as ps','ps.id','=','p.shelf_id')
+            ->select('b.*', 'p.name', 'u.label as unit', 's.name as supplier')->selectRaw('COALESCE(bs.code,ps.code) as shelf')->orderBy('expiry')->orderBy('b.id');
     }
 
     public static function dispensed(int $sale)

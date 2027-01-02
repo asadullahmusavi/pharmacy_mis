@@ -39,8 +39,10 @@ const check = (condition,label) => {assert.ok(condition,label); checks++; consol
         await page.goto(base+'/pos',{waitUntil:'networkidle'});
         const search=page.getByRole('searchbox',{name:'Search or scan',exact:true});
         await search.fill('NON-EXISTENT-SKU'); await search.press('Enter');
+        await page.waitForFunction(() => document.querySelector('#cart-message').textContent.includes('No exact SKU'));
         check((await page.locator('#cart-message').textContent()).includes('No exact SKU'),'unmatched barcode has visible feedback');
         await search.fill('AF-1001'); await search.press('Enter');
+        await page.waitForSelector('#lines [name$="[price]"]');
         check(await page.locator('#lines [name$="[price]"]').inputValue()==='25','POS submits the per-product quoted price');
         const quantity=page.locator('#lines input[type=number]');
         await quantity.fill('1.5');

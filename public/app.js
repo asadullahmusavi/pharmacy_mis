@@ -5,7 +5,7 @@ function filterRows() {
     let count = 0;
     const terms = search.value.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
     for (const row of document.querySelectorAll('[data-filter]')) {
-        const text = row.textContent.toLocaleLowerCase();
+        const text = (row.dataset.search || row.textContent).toLocaleLowerCase();
         row.hidden = (low?.checked && row.dataset.low !== '1') || !terms.every(term => text.includes(term));
         if (!row.hidden) count++;
     }

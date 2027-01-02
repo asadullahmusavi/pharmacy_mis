@@ -16,6 +16,7 @@ class Checkout
             'token' => 'required|uuid', 'expected' => 'required|integer|between:1,1000000000000',
             'paid' => 'required|integer|between:1,1000000000000', 'rx' => 'nullable|string|max:80',
             'items' => 'required|array|min:1|max:100', 'items.*.id' => 'required|integer|distinct|min:1',
+            'items.*.scan' => 'nullable|string|max:255',
             'items.*.qty' => 'required|integer|between:1,10000',
             // Older clients are supported; the current POS always submits each quoted price.
             'items.*.price' => 'sometimes|required|integer|between:1,1000000',
@@ -31,28 +32,35 @@ class Checkout
             $usableFrom = (new \DateTimeImmutable($saleDay))->modify('+1 day')->format('Y-m-d');
             foreach (collect($data['items'])->sortBy('id', SORT_NUMERIC) as $item) {
                 $product = DB::table('products')->lockForUpdate()->find($item['id']);
-                if (!$product) Erp::reject('Unknown product.');
+                if (!$product || $product->archived_at) Erp::reject('Unknown or archived product. Refresh the catalog.');
                 if (isset($item['price']) && (int) $item['price'] !== (int) $product->price) Erp::reject("The price of $product->name changed. Review the cart.");
                 if ($product->restricted && (!$user->allows('prescriptions.dispense') || trim($data['rx'] ?? '') === '')) Erp::reject('An authorized pharmacist or manager must verify the prescription and enter its reference.');
                 $qty = (int) $item['qty'];
+                $scan=trim($item['scan']??''," \t\r\n");
+                $resolution=$scan!==''?DrugSearch::resolve($user,$scan):null;
+                if ($resolution && (int)$resolution['product']->id!==(int)$product->id) Erp::reject('The scanned code does not match the selected drug.');
                 $batches = DB::table('batches')->where('product_id', $product->id)->where('stock', '>', 0)
-                    ->where('expiry', '>=', $usableFrom)->orderBy('expiry')->orderBy('id')->lockForUpdate()->get();
+                    ->where('expiry', '>=', $usableFrom)
+                    ->when($resolution && $resolution['lot'],fn($q)=>$q->where('lot',$resolution['lot']))
+                    ->when($resolution && $resolution['expiry'],fn($q)=>$q->where('expiry','>=',$resolution['expiry'])->where('expiry','<',(new \DateTimeImmutable($resolution['expiry']))->modify('+1 day')->format('Y-m-d')))
+                    ->orderBy('expiry')->orderBy('id')->lockForUpdate()->get()
+                    ->filter(fn($b)=>!$resolution || !$resolution['lot'] || $b->lot===$resolution['lot'])->values();
                 if ((int) $batches->sum('stock') < $qty) Erp::reject("Insufficient usable stock for $product->name. Review the quantity; no sale was posted.");
                 $total += $qty * (int) $product->price;
-                $prepared[] = [$product, $qty, $batches];
+                $prepared[] = [$product, $qty, $batches, $scan];
             }
             // Validate the complete basket/payment before making inventory movements.
             if ($total > Erp::MONEY_LIMIT || $total !== (int) $data['expected']) Erp::reject('Prices changed or the limit was exceeded. Review the cart.');
             if ($total > (int) $data['paid']) Erp::reject('Cash received is below the total.');
             if (today()->toDateString() !== $saleDay) Erp::reject('The pharmacy date changed during checkout. Review stock and retry.');
-            foreach ($prepared as [$product, $remaining, $batches]) {
+            foreach ($prepared as [$product, $remaining, $batches, $scan]) {
                 $costRemaining = Erp::issue((int) $product->id, $remaining);
                 $cogs += $costRemaining;
                 foreach ($batches as $batch) {
                     $qty = min($remaining, (int) $batch->stock);
                     $cost = Erp::allocate($costRemaining, $qty, $remaining);
                     if (!DB::table('batches')->where('id', $batch->id)->where('stock', '>=', $qty)->decrement('stock', $qty)) Erp::reject('Stock changed. Review the sale.');
-                    $lines[] = ['batch_id' => $batch->id, 'product_id' => $product->id, 'qty' => $qty, 'price' => (int) $product->price, 'cogs' => $cost];
+                    $lines[] = ['batch_id' => $batch->id, 'product_id' => $product->id, 'qty' => $qty, 'price' => (int) $product->price, 'cogs' => $cost, 'scan_code'=>$scan?:null];
                     $remaining -= $qty; $costRemaining -= $cost;
                     if ($remaining === 0) break;
                 }
@@ -84,6 +92,9 @@ class Checkout
         foreach ($data['items'] as $item) {
             $line = $stored->get((int) $item['id']);
             if (!$line || (int) $line->qty !== (int) $item['qty']) $reject();
+            $scan=trim($item['scan']??''," \t\r\n");
+            $storedScans=DB::table('lines as l')->join('batches as b','b.id','=','l.batch_id')->where('l.sale_id',$sale->id)->where('b.product_id',$item['id'])->pluck('l.scan_code');
+            if ($storedScans->contains(fn($value)=>(string)$value!==$scan)) $reject();
             if (isset($item['price']) && ((int) $line->price !== (int) $item['price'] || (int) $line->max_price !== (int) $item['price'])) $reject();
         }
         $reference = (string) (DB::table('prescriptions')->where('sale_id', $sale->id)->value('reference') ?? '');

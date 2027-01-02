@@ -59,6 +59,8 @@ jobs:
           grep -F 'PASS bento browser suite complete:' ui-artifacts/bento.log
           node tests/inventory-sales.cjs 2>&1 | tee ui-artifacts/inventory-sales.log
           grep -F 'PASS inventory/sales browser suite complete:' ui-artifacts/inventory-sales.log
+          node tests/operations.cjs 2>&1 | tee ui-artifacts/operations.log
+          grep -F 'PASS pharmacy operations browser complete:' ui-artifacts/operations.log
       - name: Preserve application diagnostics
         if: always()
         run: |

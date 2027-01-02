@@ -45,13 +45,25 @@ class InventoryController
     {
         $request->user()->requirePermission('inventory.manage');
         $data=$request->validate($this->prices()+['sku'=>'required|string|max:60|unique:products','name'=>'required|string|max:150','unit'=>'required|string|max:50']);
-        DB::transaction(function() use($data) { $data['unit_id']=Catalog::unitId($data['unit']); unset($data['unit']); DB::table('products')->insert($data); });
+        \App\Services\ProductOperations::locked($request->user(),function() use($data,$request) {
+            $request->user()->requirePermission('inventory.manage');
+            if (DB::table('product_barcodes')->where('code',$data['sku'])->exists()) Erp::reject('This SKU is an existing registered barcode. Use a distinct SKU.');
+            try { $key='G:'.\App\Services\Barcode::gtin($data['sku']); if (DB::table('product_barcodes')->where('lookup_key',$key)->exists()) Erp::reject('This SKU conflicts with a registered GTIN.'); } catch (\InvalidArgumentException) {}
+            $data['unit_id']=Catalog::unitId($data['unit']); unset($data['unit']); $id=DB::table('products')->insertGetId($data);
+            \App\Services\Access::audit($request->user(),null,'product.created',['product_id'=>$id,'sku'=>$data['sku']]);
+        });
         return back()->with('status','Product added. Receive a batch to make it available.');
     }
     public function price(Request $request,int $id)
     {
         $request->user()->requirePermission('inventory.manage'); abort_unless(DB::table('products')->where('id',$id)->exists(),404);
-        DB::table('products')->where('id',$id)->update($request->validate($this->prices())); return back()->with('status','Product updated.');
+        $data=$request->validate($this->prices());
+        \App\Services\ProductOperations::locked($request->user(),function() use($request,$id,$data) {
+            $request->user()->requirePermission('inventory.manage');
+            $before=DB::table('products')->where('id',$id)->first(); abort_unless($before,404);
+            DB::table('products')->where('id',$id)->update($data);
+            \App\Services\Access::audit($request->user(),null,'product.price-policy',['product_id'=>$id,'before'=>['price'=>$before->price,'minimum'=>$before->minimum,'restricted'=>$before->restricted],'after'=>$data]);
+        }); return back()->with('status','Product updated.');
     }
     public function suppliers() { auth()->user()->requirePermission('suppliers.view'); return view('suppliers',['suppliers'=>DB::table('suppliers')->orderBy('name')->get()]); }
     public function addSupplier(Request $request)

@@ -14,7 +14,7 @@ class StaffController
     {
         $request->user()->requirePermission('users.manage');
         $request->validate(['q'=>'nullable|string|max:100']);
-        $users = User::query()->when($request->filled('q'), fn($q)=>$q->where(function($q) use($request) {
+        $users = User::with('permissionRole')->when($request->filled('q'), fn($q)=>$q->where(function($q) use($request) {
             $q->where('name','like','%'.$request->q.'%')->orWhere('email','like','%'.$request->q.'%');
         }))->orderBy('name')->paginate(25)->withQueryString();
         return view('staff.index', ['users'=>$users, 'roles'=>Access::ROLES, 'permissions'=>Access::LABELS]);
