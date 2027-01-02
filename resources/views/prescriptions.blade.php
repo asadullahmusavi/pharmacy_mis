@@ -1,10 +1,11 @@
 @extends('layout',['title'=>'Prescriptions'])
-@section('actions')
-@if(auth()->user()->allows('settings.manage'))<a class="btn secondary" href="/prescription-templates">Prescription template studio</a>@endif
-@endsection
+@section('actions')<a class="btn" href="/prescriptions/start">Create from an existing sale</a>@endsection
 @section('content')
-<section><h2>Dispensing copy register</h2><p class="helper">Copies are linked to recorded sales. Choose a saved print design while transcribing, then verify against the original. Verified copies cannot be edited.</p>
-<div class="table"><table><thead><tr><th>Original reference</th><th>Sale / date</th><th>Status</th><th>Action</th></tr></thead><tbody>
-@forelse($records as $record)<tr><td>{{ $record->reference }}</td><td>#{{ $record->sale_id }}<small>{{ $record->sold }}</small></td><td><span class="tag {{ $record->verified_at?'':'warn' }}">{{ $record->verified_at?'Verified':'Awaiting transcription' }}</span></td><td><a href="/prescriptions/{{ $record->id }}">{{ $record->verified_at?'Open copy':'Prepare copy' }}</a></td></tr>@empty<tr><td colspan="4" class="empty-state"><h3>No prescription references yet</h3><p>At checkout, an authorized pharmacist or manager can attach the original prescription reference. Then prepare its dispensing copy here.</p></td></tr>@endforelse
+<section><div class="row"><div><h2>Prescription copies</h2><p>Choose a sale, copy the original instructions, then save and print. No manager approval is needed for copies your account can access.</p></div><a class="btn secondary" href="/prescriptions/examples">Barchi examples &amp; sample prints</a></div>
+<details><summary>How do I start?</summary><p><b>Sale already recorded?</b> Use “Create from an existing sale” above. There is no need to sell the medicines again. A missing reference can use an automatic internal code. <b>No sale yet?</b> Complete the sale first, or open the examples to practice without affecting stock or money.</p><p>Patient / visit code is suggested automatically. Copy the actual prescriber, issue date and medicine directions from the original. Patient name and clinic / hospital are optional. A saved copy is locked.</p></details>
+<div class="table"><table><thead><tr><th>Record / original reference</th><th>Sale / date</th><th>Status</th><th>Action</th></tr></thead><tbody>
+@forelse($records as $record)<tr><td>{{ $record->reference }}</td><td>#{{ $record->sale_id }}<small>{{ $record->sold }}</small></td><td><span class="tag {{ $record->verified_at?'':'warn' }}">{{ $record->verified_at?'Saved & locked':'Needs details' }}</span></td><td><a class="btn secondary" href="/prescriptions/{{ $record->id }}">{{ $record->verified_at?'View copy':'Continue' }}</a>@if($record->verified_at && auth()->user()->allows('documents.print')) <a href="/prescriptions/{{ $record->id }}?print=1">Print</a>@endif</td></tr>
+@empty<tr><td colspan="4" class="empty-state"><h3>No prescription copies yet</h3><p>Start from a recorded sale, or try the clearly labelled examples first.</p><a class="btn" href="/prescriptions/start">Choose a sale</a> <a class="btn secondary" href="/prescriptions/examples">See filled examples</a></td></tr>@endforelse
 </tbody></table></div>@include('pages',['list'=>$records])</section>
+@if(auth()->user()->allows('settings.manage'))<p><a href="/prescription-templates">Prescription template studio</a> · Optional: standard printing works without a custom design.</p>@endif
 @endsection

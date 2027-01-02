@@ -29,33 +29,23 @@ style="--rx-accent:{{ $d['accent'] }};--rx-secondary:{{ $d['secondary'] }};--rx-
 </header>
 <div class="rx-patient-strip"><div><span>Patient / مریض:</span><b dir="auto">{{ $clinical['patient_name'] ?? ($mode==='preview'?'Sample / نمونه':'') }}</b></div><div><span>ID / کود:</span><b dir="auto">{{ $rx?->patient_code ?? '' }}</b></div><div><span>Age / سن:</span><b dir="auto">{{ $clinical['age'] ?? '' }}</b></div><div><span>Date / تاریخ:</span><b dir="ltr">{{ $rx?->issued ?? '' }}</b></div></div>
 <div class="rx-record-line"><span>Prescriber / داکتر: <b dir="auto">{{ $rx?->prescriber ?? '' }}</b></span><span>Sex / جنس: <b dir="auto">{{ $clinical['sex']??'' }}</b></span></div>
-<div class="rx-body">
-<aside class="rx-clinical"><h2>Clinical<br>Record</h2><small lang="fa" dir="rtl">مشخصات بالینی</small>
+<div class="rx-body"><aside class="rx-clinical"><h2>Clinical<br>Record</h2><small lang="fa" dir="rtl">مشخصات بالینی</small>
 @foreach($vitals as $key=>$label)<div class="rx-vital"><span>{{ $label }}</span><b dir="auto">{{ $clinical[$key]??'' }}</b></div>@endforeach
-<div class="rx-side-note"><span>Original ref.</span><b dir="auto">{{ $rx?->reference??'' }}</b></div>
-</aside>
-<div class="rx-main"><div class="rx-watermark" aria-hidden="true">@if($d['watermark_logo'] && !empty($d['logo_data']))<img src="{{ $d['logo_data'] }}" alt="">@endif<span dir="auto">{{ $d['watermark_text'] }}</span></div><div class="rx-writing-head"><span class="rx-symbol">℞</span><small>{{ $mode==='preview'?'DESIGN PREVIEW':($mode==='blank'?'':'VERIFIED DISPENSING COPY') }}</small></div><div class="rx-items"></div></div>
-</div>
-<footer class="rx-footer">
-<div class="rx-signature"><span>@if($mode==='verified')Verified by / تأیید: {{ $rx->staff }}@else Authorized signature / امضای شخص مجاز@endif</span><span class="rx-signature-line">Signature / امضا</span></div>
+<div class="rx-side-note"><span>Original ref.</span><b dir="auto">{{ $rx?->reference??'' }}</b></div></aside>
+<div class="rx-main"><div class="rx-watermark" aria-hidden="true">@if($d['watermark_logo'] && !empty($d['logo_data']))<img src="{{ $d['logo_data'] }}" alt="">@endif<span dir="auto">{{ $d['watermark_text'] }}</span></div><div class="rx-writing-head"><span class="rx-symbol">℞</span><small>{{ $mode==='preview'?'DESIGN PREVIEW':($mode==='blank'?'':'VERIFIED DISPENSING COPY') }}</small></div><div class="rx-items"></div></div></div>
+<footer class="rx-footer"><div class="rx-signature"><span>@if($mode==='verified')Verified by / تأیید: {{ $rx->staff }}@else Authorized signature / امضای شخص مجاز@endif</span><span class="rx-signature-line">Signature / امضا</span></div>
 @if($d['footer_note'])<div class="rx-footer-note" dir="auto">{{ $d['footer_note'] }}</div>@endif
 <div class="rx-contact"><div dir="auto">{{ $d['address_en'] }}</div><div lang="fa" dir="rtl">{{ $d['address_fa'] }}</div><div class="rx-contact-details"><span dir="ltr">{{ $d['phone'] }}</span><span dir="ltr">{{ $d['email'] }}</span></div></div>
 <div class="rx-document-line"><span>{{ $reference }}</span><span>Page <b data-page-number></b> / <b data-page-total></b></span></div>
-<div class="rx-legal">@if($mode==='verified')Dispensing copy only — not a new prescription or refill authorization. / کاپی نسخه؛ نه نسخهٔ جدید.@elseif($mode==='blank')Blank stationery — valid only when completed and signed by an authorized practitioner. / بدون تکمیل و امضا معتبر نیست.@else DESIGN PREVIEW — NOT VALID FOR CLINICAL USE / پیش‌نمایش غیرقابل استفادهٔ بالینی@endif</div>
-</footer></article></template>
+<div class="rx-legal">@if($mode==='verified')Dispensing copy only — not a new prescription or refill authorization. / کاپی نسخه؛ نه نسخهٔ جدید.@elseif($mode==='blank')Blank stationery — valid only when completed and signed by an authorized practitioner. / بدون تکمیل و امضا معتبر نیست.@else DESIGN PREVIEW — NOT VALID FOR CLINICAL USE / پیش‌نمایش غیرقابل استفادهٔ بالینی@endif</div></footer></article></template>
 <div id="rx-source">
-@if($mode==='preview')
-<article data-rx-entry><h3>1. Medicine from the original / نام دوا</h3><p class="rx-text" dir="auto">Copy the original directions exactly. / طریقهٔ استعمال عیناً از نسخهٔ اصلی درج می‌شود.</p></article>
+@if($mode==='preview')<article data-rx-entry><h3>1. Medicine from the original / نام دوا</h3><p class="rx-text" dir="auto">Copy the original directions exactly. / طریقهٔ استعمال عیناً از نسخهٔ اصلی درج می‌شود.</p></article>
 @elseif($mode==='verified')
-@if($d['sidebar']==='none')
-@php($recordText=collect($vitals)->filter(fn($label,$key)=>filled($clinical[$key]??null))->map(fn($label,$key)=>$label.': '.$clinical[$key])->implode("\n"))
-@if($recordText)<article data-rx-entry><h3>Clinical record / مشخصات بالینی</h3><p class="rx-text" dir="auto">{{ $recordText }}</p></article>@endif
-@endif
+@if(!empty($clinical['facility']))<article data-rx-entry><h3>Original clinic / hospital — not the dispensing issuer</h3><p class="rx-text" dir="auto">{{ $clinical['facility'] }}</p></article>@endif
+@if($d['sidebar']==='none')@php($recordText=collect($vitals)->filter(fn($label,$key)=>filled($clinical[$key]??null))->map(fn($label,$key)=>$label.': '.$clinical[$key])->implode("\n"))
+@if($recordText)<article data-rx-entry><h3>Clinical record / مشخصات بالینی</h3><p class="rx-text" dir="auto">{{ $recordText }}</p></article>@endif @endif
 @if(!empty($clinical['diagnosis']))<article data-rx-entry><h3>Recorded diagnosis / تشخیص درج‌شده</h3><p class="rx-text" dir="auto">{{ $clinical['diagnosis'] }}</p></article>@endif
-@foreach($items as $item)
-<article data-rx-entry><h3 dir="auto">{{ $loop->iteration }}. {{ $item->name }}</h3><small dir="auto">Dispensed / داده‌شده: {{ $item->qty }} × {{ $item->unit }}</small><p class="rx-text" dir="auto">{{ $item->directions }}</p></article>
-@endforeach
+@foreach($items as $item)<article data-rx-entry><h3 dir="auto">{{ $loop->iteration }}. {{ $item->name }}</h3><small dir="auto">Dispensed / داده‌شده: {{ $item->qty }} × {{ $item->unit }}</small><p class="rx-text" dir="auto">{{ $item->directions }}</p></article>@endforeach
 @if(!empty($clinical['notes']))<article data-rx-entry><h3>Recorded instructions / یادداشت نسخهٔ اصلی</h3><p class="rx-text" dir="auto">{{ $clinical['notes'] }}</p></article>@endif
 @endif
-</div>
-</body></html>
+</div></body></html>
