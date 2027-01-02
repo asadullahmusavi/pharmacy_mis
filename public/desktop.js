@@ -27,6 +27,14 @@
     const finder = document.querySelector('#find');
     const input = finder?.querySelector('input[name=q]');
     finder?.addEventListener('keydown',event => {
+        if (event.isComposing) return;
+        // Search inputs otherwise consume the first Escape just to clear their value.
+        if (event.key === 'Escape' && finder.open) {
+            event.preventDefault();
+            event.stopPropagation();
+            finder.close();
+            return;
+        }
         if (!['ArrowDown','ArrowUp'].includes(event.key) || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
         const links = [...finder.querySelectorAll('#drug-matches a,#matches a')].filter(link => link.getClientRects().length > 0);
         if (!links.length) return;
