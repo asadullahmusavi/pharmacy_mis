@@ -18,6 +18,7 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log('PASS '+label);checks++
  async function previewReady(){await page.waitForFunction(()=>document.getElementById('rx-preview-panel')?.dataset.stale==='false');await page.frameLocator('#rx-preview-frame').locator('body.rx-ready').waitFor();}
  try{
   await page.goto(base+'/login');await page.locator('[name=email]').fill('ui.manager@example.test');await page.locator('[name=password]').fill('UI-test-only-2027!');await page.locator('.login button[type=submit]').click();await page.waitForURL(base+'/');
+  await page.locator('#navigation summary').filter({hasText:/^Administration$/}).click();
   check(await page.locator('#navigation').getByRole('link',{name:'Template studio',exact:true}).count()===1,'manager can discover Template studio');
   await page.goto(base+'/prescription-templates/create?preset=classic');await page.locator('[data-studio-enhanced=true]').waitFor();
   await page.waitForTimeout(900);
@@ -48,14 +49,12 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log('PASS '+label);checks++
   await ui.preview();await page.waitForFunction(()=>document.getElementById('rx-preview-error').textContent.includes('did not return a template preview'));
   check(await page.locator('iframe').count()===0,'login/error HTML cannot be mounted as a print preview');
   await page.unroute('**/prescription-templates/preview');await ui.close();
-  // Closing while a response is pending must not re-create a hidden expensive document.
   let release,started;const gate=new Promise(resolve=>{release=resolve;});const received=new Promise(resolve=>{started=resolve;});
   await page.route('**/prescription-templates/preview',async route=>{const result=await route.fetch();started();await gate;await route.fulfill({response:result}).catch(()=>{});});
   await page.locator('#rx-preview-button').click();await received;
   await ui.close();release();await page.waitForTimeout(150);
   check(await page.locator('iframe').count()===0&&!(await page.locator('#rx-preview-dialog').evaluate(node=>node.open)),'late response cannot reopen a closed preview');
   await page.unroute('**/prescription-templates/preview');
-  // Client validity inside a collapsed group is recoverable, not an unfocusable-control failure.
   await ui.fill('title_size','');await page.locator('#studio-fonts>summary').click();
   await ui.check('identity_confirmed');await ui.save();
   check(await page.locator('#studio-fonts').evaluate(node=>node.open),'invalid hidden setting automatically expands');

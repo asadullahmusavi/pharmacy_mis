@@ -1,0 +1,350 @@
+/* Desktop workbench. Presentation only; never style receipt/prescription print media.
+   Comfortable is the default. Compact changes spacing, not data or font legibility. */
+@media screen {
+  :root {
+    --ink:#203b31; --text:#405b4e; --muted:#52695e;
+    --accent:#15634b; --soft:#e8f2ec; --paper:#eef2ed; --line:#d9e2d9;
+    --bar:236px; --gap:18px; --bento-radius:18px;
+    --shadow:0 2px 5px #203b3104; --desktop-control:44px;
+  }
+  html { scroll-padding-top:88px; }
+  .workspace { font-size:14px; letter-spacing:0; }
+  .workspace main { max-width:1800px; padding:24px clamp(20px,2.2vw,36px) 28px; }
+  .workspace h1 { font-size:28px; line-height:1.2; font-weight:720; letter-spacing:-.04em; }
+  .workspace h2 { font-size:17px; line-height:1.4; letter-spacing:-.025em; }
+  .workspace .page-header { min-height:66px; align-items:center; gap:16px; margin-bottom:22px; }
+  .workspace .page-header > .actions { padding:0; }
+  .workspace .page-description { font-size:13px; margin:5px 0 0; line-height:1.5; }
+  .workspace .eyebrow { font-size:11px; line-height:1.4; letter-spacing:.08em; margin-bottom:6px; color:var(--muted); }
+  .workspace .helper { color:var(--muted); font-size:13px; line-height:1.6; }
+  .workspace main section:not(.paper):not(.draft), .workspace details.panel { border-radius:var(--bento-radius); border-color:var(--line); box-shadow:var(--shadow); }
+  .workspace main section:not(.paper):not(.draft) { padding:22px; }
+  .workspace section { animation:none; }
+  .workspace small { font-size:12px; color:var(--muted); }
+  .workspace em { color:var(--muted); }
+  .workspace button, .workspace .btn { min-height:var(--desktop-control); border-radius:10px; font-size:13px; box-shadow:none; }
+  .workspace button:not(.quiet):not(.secondary):not(.add):not(.point):not(.notification-bell):not(.finder):not(:disabled), .workspace .btn:not(.secondary) { background:var(--accent); border-color:var(--accent); color:white; }
+  .workspace button:hover:not(:disabled), .workspace .btn:hover { background:#104e3b; color:#fff; }
+  .workspace .secondary, .workspace .quiet, .workspace .btn.secondary { color:var(--text); background:#fff; border-color:#b9c9bd; }
+  .workspace .secondary:hover:not(:disabled), .workspace .quiet:hover:not(:disabled), .workspace .btn.secondary:hover, .workspace .add:hover:not(:disabled) { background:#e9f3e8; color:#174e39; border-color:#8aa792; }
+  .workspace button:disabled { opacity:1; color:#66756c; background:#e9eeea; border-color:#d2dcd4; box-shadow:none; cursor:not-allowed; }
+  .workspace .add:disabled { color:#76857c; background:#f0f3ee; }
+  .workspace input:not([type=checkbox]):not([type=radio]):not([type=hidden]), .workspace select { min-height:var(--desktop-control); height:var(--desktop-control); }
+  .workspace input:not([type=hidden]), .workspace select, .workspace textarea { border-color:#879b8c; border-radius:9px; font-size:14px; box-shadow:none; }
+  .workspace input::placeholder, .workspace textarea::placeholder { color:#62746a; opacity:1; }
+  .workspace :is(input,select,textarea):focus { border-color:var(--accent); box-shadow:0 0 0 3px #15634b18; }
+  .workspace label { font-size:13px; line-height:1.5; }
+  .workspace .check { min-height:32px; }
+  .workspace .check input { width:20px; height:20px; min-height:20px; }
+  .workspace :is(a,button,input,select,textarea,summary,[tabindex]):focus-visible { outline:3px solid #146445; outline-offset:3px; }
+  .workspace :is(section,details,[id],a,button,input,select,textarea) { scroll-margin-top:88px; scroll-margin-bottom:16px; }
+  .workspace .tag { border-radius:7px; padding:4px 8px; font-size:12px; line-height:1.45; color:#18543d; background:#e8f3e9; }
+  .workspace .tag.warn { color:#80560d; background:#fff1d7; }
+  .workspace .tag.bad { color:#963b3b; background:#fceced; }
+  .workspace .tag.neutral { color:#4e6356; background:#edf1ea; }
+  .workspace .notice { border-radius:11px; }
+  .workspace .notice.warn { background:#fff5e3; color:#76530d; border-color:#e5cf9b; }
+  .workspace .notice.bad { background:#fff1f1; color:#963b3b; border-color:#e5b8b8; }
+  .workspace .success-notice { background:#eaf6ed; color:#18543d; border-color:#bfd7c4; }
+
+  /* Stable application frame. Only the menu scrolls; identity/sign-out stay reachable. */
+  .workspace > aside { background:#f8faf6; border-color:#d2ddd1; padding-inline:12px; }
+  .workspace .brand { height:76px; padding:0 12px; gap:4px; font-size:18px; letter-spacing:-.045em; }
+  .workspace .brand svg { width:32px; height:32px; margin-right:5px; }
+  .workspace .brand svg rect, .guest .brand svg rect { fill:#15634b; }
+  .workspace .brand svg path:last-child, .guest .brand svg path:last-child { fill:#bed5aa; }
+  .workspace #navigation { gap:0; margin:0; }
+  .workspace #navigation .nav-group { min-width:0; border:0; margin:0 0 8px; }
+  .workspace #navigation .nav-group > summary { list-style:none; display:flex; align-items:center; gap:8px; min-height:42px; padding:8px 12px; font-size:11px; text-transform:uppercase; letter-spacing:.07em; font-weight:650; color:var(--muted); border-radius:9px; }
+  .workspace #navigation .nav-group > summary::-webkit-details-marker { display:none; }
+  .workspace #navigation .nav-group > summary::after { content:'›'; margin-left:auto; font-size:19px; line-height:1; transform:rotate(0deg); }
+  .workspace #navigation .nav-group[open] > summary::after { transform:rotate(90deg); }
+  .workspace #navigation .nav-group > summary:hover { background:#eaf0e5; color:var(--ink); }
+  .workspace #navigation .nav-group-links { display:grid; gap:4px; padding:2px 0 7px; }
+  .workspace #navigation a { font-size:13px; line-height:1.45; gap:10px; min-height:44px; padding:10px 12px; border-radius:10px; color:#425c4c; }
+  .workspace #navigation a:hover { background:#e9f0e3; color:#204e38; }
+  .workspace #navigation [aria-current=page] { color:white; background:#15634b; font-weight:650; box-shadow:none; }
+  .workspace #navigation [aria-current=page]:after { width:5px; height:18px; border-radius:4px; background:#d8ebae; }
+  .workspace .sidebar-note { border:0; border-top:1px solid var(--line); border-radius:0; padding:12px 10px 2px; margin:8px 0 0; background:transparent; font-size:12px; }
+  .workspace .sidebar-note small { font-size:11px; margin-left:0; }
+  .workspace .sidebar-note .status-dot { display:none; }
+  .workspace .account { flex:none; gap:9px; padding:13px 8px 16px; border:0; }
+  .workspace .account .avatar { width:35px; height:35px; border-radius:11px; background:#e5eddb; color:#355538; }
+  .workspace .account small { font-size:11px; }
+  .workspace .account button { min-width:36px; min-height:40px; background:transparent; }
+  .workspace .topbar { height:64px; gap:12px; padding:0 clamp(20px,2.2vw,36px); background:#fafcf8; backdrop-filter:none; border-color:var(--line); }
+  .workspace .finder { width:min(480px,44vw); min-height:40px; border:1px solid #c7d4c5; color:#4b6353; background:#fff; box-shadow:none; border-radius:11px; }
+  .workspace .finder:hover { background:#f1f6ec; color:#203b31; }
+  .workspace .finder kbd { color:#516450; background:#f3f6ee; font-size:11px; }
+  .workspace .local { font-size:12px; margin-left:auto; color:var(--muted); }
+  .workspace .desktop-tool { flex:none; min-width:40px; min-height:40px; padding:0 10px; gap:7px; border:1px solid #c7d4c5; background:#fff; font-size:12px; }
+  .workspace .desktop-tool .desktop-question { display:grid; place-items:center; width:18px; height:18px; border:1.5px solid currentColor; border-radius:50%; font-size:12px; font-weight:700; }
+  .workspace .notification-bell { min-height:40px; height:40px; width:40px; border-radius:10px; background:#ecf2e8; color:var(--ink); }
+  .workspace .notification-bell:hover { background:#dfebd6; color:#234b33; }
+  .workspace .workspace-footer { margin-top:22px; padding:15px 0 0; font-size:12px; }
+
+  /* One card language: balanced spacing, clear section titles, visible data boundaries. */
+  .workspace .section-heading { margin-bottom:16px; gap:14px; }
+  .workspace .section-heading h2 { font-size:17px; }
+  .workspace .quick-links { gap:8px; margin-bottom:18px; }
+  .workspace .quick-links a { display:inline-flex; align-items:center; min-height:40px; padding:8px 12px; border-color:#c5d2c4; border-radius:9px; font-size:12px; }
+  .workspace .table { border-radius:12px; border-color:#d6e1d5; scrollbar-color:#99ad99 #f0f4ed; }
+  .workspace table { font-size:13px; }
+  .workspace thead th { background:#edf3e7; color:#415b47; padding:13px 14px; font-size:12px; font-weight:650; border-bottom-color:#d5e1ce; }
+  .workspace td { padding:14px; border-bottom-color:#e5ebe1; }
+  .workspace td small { font-size:12px; margin-top:4px; }
+  .workspace tbody tr:hover { background:#f5f9f0; }
+  .workspace .table td .btn, .workspace .table td button { min-height:36px; font-size:12px; }
+  .workspace .table .ops-link { min-height:36px; margin:0 6px 0 0; }
+  .workspace .table-summary { font-size:12px; line-height:1.6; }
+  .workspace .kpi-grid { gap:var(--gap); margin-bottom:18px; }
+  .workspace .kpi { padding:18px 20px; border-radius:16px; }
+  .workspace .kpi-top { font-size:13px; color:var(--text); }
+  .workspace .kpi-value { font-size:30px; margin:9px 0 5px; }
+  .workspace .kpi small { font-size:12px; }
+  .workspace .kpi.accent { background:#e5efd9; border-color:#cfdcbe; }
+  .workspace .summary { background:#f0f5e9; border:1px solid #dbe5d1; border-radius:13px; }
+  .workspace .summary small { font-size:12px; }
+  .workspace .summary strong { font-size:24px; }
+  .workspace .form-actions { padding-top:18px; margin-top:20px; }
+  .workspace .form-actions > p { max-width:65ch; }
+  .workspace .control-banner { border-left:3px solid #74966a; font-size:13px; background:#f8fbf4; }
+  .workspace .control-banner small { font-size:12px; }
+  .workspace .ops-hero { padding:22px!important; background:#edf4e3!important; }
+  .workspace .ops-hero h2 { font-size:24px; }
+  .workspace .ops-danger { background:#fff9f6!important; border-color:#dfb9ad!important; border-left:4px solid #a4543f!important; }
+  .workspace .ops-danger button.secondary { color:#8b3027; border-color:#b3695a; background:#fff; }
+  .workspace .ops-permissions fieldset { background:#f9fbf5; border-color:#d1ddc8; }
+  .workspace .ops-permissions legend { font-size:14px; }
+  .workspace .ops-permissions .check { padding:6px 0; }
+  .workspace .ops-permissions .check small { font-size:12px; }
+  .workspace .permission-grid .check { font-size:13px; }
+  .workspace .ops-permission-summary span { font-size:12px; }
+  .workspace .task-card { border-radius:15px; min-height:84px; background:#f7faf2; }
+
+  /* Data first. The DOM order is the reading/keyboard order, not CSS visual reordering. */
+  .workspace .bento-dashboard .metrics { gap:var(--gap); margin-bottom:var(--gap); }
+  .workspace .bento-dashboard .metrics > a { border-radius:17px; padding:18px 20px; min-width:0; }
+  .workspace .bento-dashboard .metrics > a:hover { transform:none; border-color:#93ad85; box-shadow:0 3px 12px #203b3108; }
+  .workspace .bento-dashboard .metrics > a:first-child { background:#e5efd9; border-color:#ceddbd; }
+  .workspace .bento-dashboard .stat-label { font-size:13px; gap:9px; }
+  .workspace .bento-dashboard .stat-value { margin:12px 0 8px; }
+  .workspace .bento-dashboard .stat-value strong { font-size:32px; line-height:1.15; }
+  .workspace .bento-dashboard .metrics small { font-size:12px; }
+  .workspace .bento-intro { grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); gap:var(--gap); }
+  .workspace .bento-intro > section { padding:22px!important; }
+  .workspace .bento-welcome { background:#193f31; color:#fff; }
+  .workspace .bento-welcome .eyebrow { color:#dae9c2; font-size:11px; }
+  .workspace .bento-welcome h2 { font-size:23px; line-height:1.35; }
+  .workspace .bento-welcome p { margin:7px 0 16px; color:#e0e9df; font-size:13px; }
+  .workspace .bento-welcome .btn { background:#d9ebb8; color:#203b31; border-color:#d9ebb8; }
+  .workspace .bento-welcome .btn:hover { background:#edf5db; color:#203b31; }
+  .workspace .bento-welcome .bento-text-link { color:#fff; font-size:13px; }
+  .workspace .bento-welcome :focus-visible { outline-color:#d9ebb8; }
+  .workspace .bento-launchpad .row { margin-bottom:12px; }
+  .workspace .bento-shortcuts { gap:9px; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .workspace .bento-shortcuts a { min-height:64px; padding:11px; background:#f5f8ef; border-color:#dce5d3; }
+  .workspace .bento-shortcuts b { font-size:13px; }
+  .workspace .bento-shortcuts small { font-size:12px; }
+  .workspace .bento-dashboard .analytics { grid-template-columns:minmax(0,1.8fr) minmax(0,1fr); }
+  .workspace .bento-dashboard .analytics > section, .workspace .bento-dashboard > section { padding:22px; }
+  .workspace .bento-dashboard .trend > strong { font-size:30px; margin:14px 0 8px; }
+  .workspace .bento-dashboard .plot { height:180px; margin-top:18px; }
+  .workspace .bento-dashboard .tabs a { min-height:36px; font-size:12px; }
+  .workspace .bento-dashboard .point { min-height:24px; width:24px; border-radius:50%; background:transparent; }
+  .workspace .bento-dashboard .point:hover { background:#43764722; }
+  .workspace .bento-dashboard .ring { height:156px; margin:14px auto; }
+  .workspace .bento-dashboard .ring svg { width:156px; }
+  .workspace .bento-dashboard .ring strong { font-size:30px; }
+  .workspace .bento-dashboard .legend { padding:9px 12px; font-size:13px; }
+  .workspace .bento-dashboard .bento-card-note { font-size:13px; margin-bottom:14px; }
+  .workspace .bento-dashboard .lower .sales-table :is(th,td) { font-size:13px; padding:12px 10px; }
+  .workspace .bento-dashboard #expiry .item .tag { font-size:12px; }
+
+  /* Checkout workbench: product browsing, basket and payment are separate surfaces. */
+  .workspace .pos-layout { grid-template-columns:minmax(0,1fr) minmax(380px,.78fr); align-items:start; gap:18px; }
+  .workspace .pos-products, .workspace .pos-layout .cart { margin-bottom:0; }
+  .workspace .pos-search-head { min-width:0; }
+  .workspace .workstep { display:inline-grid; place-items:center; width:26px; height:26px; margin-right:8px; background:#e9f0de; color:#365432; border:1px solid #c9d8b8; border-radius:8px; font-size:12px; vertical-align:middle; }
+  .workspace .pos-products .section-heading { margin-bottom:13px; }
+  .workspace .pos-products .section-heading .helper { margin-top:5px; font-size:12px; }
+  .workspace .pos-products .search-control input { padding-left:40px; }
+  .workspace .ops-scan-tools { gap:8px; margin-block:10px; }
+  .workspace .ops-scan-tools button { min-height:40px; font-size:12px; }
+  .workspace .scanner-guide { margin-bottom:10px; font-size:12px; color:var(--muted); }
+  .workspace .scanner-guide summary { min-height:32px; padding:5px 0; color:var(--muted); font-weight:550; }
+  .workspace .scanner-guide p { margin:4px 0 10px; font-size:12px; }
+  .workspace .pos-catalog-list { min-width:0; border-top:1px solid var(--line); padding-right:4px; }
+  .workspace .catalog-item { font-size:14px; padding:13px 0; gap:12px; }
+  .workspace .catalog-item b { font-weight:650; }
+  .workspace .catalog-item small { font-size:12px; margin-top:3px; }
+  .workspace .catalog-item .product-price { font-size:14px; }
+  .workspace .catalog-item .add { width:40px; height:40px; min-height:40px; background:#e7f0df; color:#225538; border:1px solid #c1d3b5; }
+  .workspace .catalog-item .tag { font-size:11px; margin:3px 0 0 5px; }
+  .workspace .pos-layout .cart { top:84px; border-color:#bdcdb5; box-shadow:0 3px 16px #203b3105; }
+  .workspace .cart-title h2 { font-size:17px; }
+  .workspace .cart-title .tag { font-size:12px; }
+  .workspace .cart > .helper { margin:5px 0 8px; font-size:12px; }
+  .workspace #cart-message { padding:8px 12px; margin:0 0 9px; font-size:12px; line-height:1.5; }
+  .workspace .cart #lines { margin:10px 0 16px; padding:8px 0; min-height:100px; max-height:330px; border-block:1px solid var(--line); scrollbar-color:#99ad99 #f1f5ed; }
+  .workspace .cart #lines .item { gap:10px; padding:11px 0; font-size:14px; }
+  .workspace .cart #lines .item small { font-size:12px; margin-top:4px; }
+  .workspace .cart #lines input[type=number] { width:64px; margin:0; font-size:14px; text-align:center; }
+  .workspace .cart #lines .quiet { min-width:34px; min-height:36px; color:#765247; font-size:21px; background:#f6f3ed; }
+  .workspace .sale-payment { min-width:0; }
+  .workspace .cart-total { background:#e6efd9; border:1px solid #d1dfbf; border-radius:12px; padding:13px 15px; }
+  .workspace .cart-total h2 { font-size:13px; }
+  .workspace .cart-total strong { font-size:28px; color:#1c563c; }
+  .workspace .sale-payment .check { margin:9px 0; font-size:12px; }
+  .workspace .sale-payment .cash-label { margin-top:13px; }
+  .workspace .sale-payment .cash-label button { min-height:36px; font-size:12px; }
+  .workspace .sale-payment #change { margin:9px 0; padding:8px 12px; font-size:13px; min-height:36px; }
+  .workspace .sale-payment > .helper { font-size:12px; margin:8px 0 0; }
+  .workspace .sale-payment #checkout { min-height:46px; font-size:14px; }
+
+  /* Native dialogs stay the focus boundary; no custom modal focus trap. */
+  .workspace dialog { border:1px solid #bfcfba; border-radius:18px; box-shadow:0 22px 80px #193b3233; padding:24px; }
+  .workspace dialog::backdrop { background:#17302770; backdrop-filter:blur(2px); }
+  .workspace dialog .dialog-actions { gap:10px; }
+  .workspace #find { width:min(660px,94vw); max-height:85dvh; padding:24px; }
+  .workspace #find h3 { font-size:12px; margin:18px 0 8px; color:var(--muted); letter-spacing:.04em; text-transform:uppercase; }
+  .workspace #find input { font-size:15px; }
+  .workspace #matches { max-height:24vh; }
+  .workspace #matches a { min-height:44px; font-size:13px; border-radius:9px; }
+  .workspace .ops-drug-results { max-height:32vh; }
+  .workspace .ops-drug-results a { background:#f8fbf4; border-color:#d1dfc9; }
+  .workspace .ops-drug-results small { font-size:12px; }
+  .workspace #notification-panel { top:74px; border-radius:16px; }
+  .workspace #desktop-display, .workspace #desktop-help { width:min(540px,94vw); }
+  .workspace .density-options { margin:18px 0 0; padding:0; border:0; }
+  .workspace .density-options legend { font-size:13px; font-weight:650; margin-bottom:6px; }
+  .workspace .density-choice { display:flex; align-items:center; gap:12px; padding:14px; border:1px solid #c7d6be; background:#f8fbf3; border-radius:12px; margin:10px 0; cursor:pointer; }
+  .workspace .density-choice:has(input:checked) { border:2px solid #256c49; padding:13px; background:#edf5e6; }
+  .workspace .density-choice input { width:20px; height:20px; min-height:20px; margin:0; flex:none; accent-color:#15634b; }
+  .workspace .density-choice b { display:block; }
+  .workspace .density-choice small { margin-top:3px; }
+  .workspace .shortcut-list { margin:16px 0; }
+  .workspace .shortcut-list > div { display:flex; gap:18px; justify-content:space-between; align-items:center; padding:13px 0; border-bottom:1px solid var(--line); }
+  .workspace .shortcut-list dt { font-size:13px; color:var(--text); }
+  .workspace .shortcut-list dd { margin:0; flex:none; }
+  .workspace .shortcut-list kbd { color:var(--ink); padding:5px 8px; font-size:12px; background:#f5f8ee; }
+  .workspace .desktop-help-note { padding:12px; background:#f0f5e8; border:1px solid #d2dfc4; border-radius:10px; font-size:13px; }
+
+  @media(min-width:941px) {
+    .workspace > aside { height:100dvh; overflow:hidden; }
+    .workspace #navigation { display:block; min-height:0; flex:1; overflow:auto; overscroll-behavior:contain; padding:3px 5px 10px; scrollbar-width:thin; scrollbar-color:#b0bfaa transparent; }
+    .workspace #navigation :is(a,summary) { scroll-margin:8px; }
+  }
+  @media(min-width:1100px) and (min-height:800px) {
+    .workspace .pos-layout { align-items:stretch; }
+    .workspace .pos-products { display:flex; flex-direction:column; height:calc(100dvh - 214px); min-height:570px; }
+    .workspace .pos-search-head { flex:none; }
+    .workspace .pos-catalog-list { overflow:auto; overscroll-behavior:contain; min-height:0; flex:1; scrollbar-gutter:stable; }
+    .workspace .pos-catalog-list .catalog-item { scroll-margin:10px; }
+    .workspace .pos-layout .cart { display:flex; flex-direction:column; height:calc(100dvh - 214px); min-height:570px; position:static; }
+    .workspace .cart form#sale { display:flex; flex-direction:column; min-height:0; flex:1; }
+    .workspace .cart #lines { flex:1 1 130px; min-height:96px; max-height:none; overflow:auto; margin-top:5px; margin-bottom:12px; }
+    .workspace .cart #lines :is(input,button) { scroll-margin:12px; }
+    .workspace .sale-payment { flex:none; }
+    /* Expanded prescription and verbose validation messages must never clip controls. */
+    .workspace .pos-layout .cart:has(#rx:not([hidden])), .workspace .pos-layout .cart:has(#cart-message:not([hidden])) { height:auto; min-height:calc(100dvh - 214px); }
+    .workspace .cart:has(#rx:not([hidden])) #lines, .workspace .cart:has(#cart-message:not([hidden])) #lines { flex:0 1 210px; max-height:210px; }
+  }
+  @media(min-width:1100px) {
+    .workspace[data-density=compact] { --desktop-control:38px; --gap:14px; --bento-radius:15px; }
+    .workspace[data-density=compact] main section:not(.paper):not(.draft) { padding:18px; }
+    .workspace[data-density=compact] .kpi { padding:15px 18px; }
+    .workspace[data-density=compact] .table td { padding-block:9px; }
+    .workspace[data-density=compact] .table th { padding-block:10px; }
+    .workspace[data-density=compact] .catalog-item { padding-block:10px; }
+    .workspace[data-density=compact] #navigation a { min-height:38px; padding-block:8px; }
+    .workspace[data-density=compact] #navigation .nav-group > summary { min-height:36px; }
+    .workspace[data-density=compact] .quick-links a { min-height:36px; }
+    .workspace[data-density=compact] .cart #lines .item { padding-block:8px; }
+  }
+  @media(max-width:1200px) {
+    .workspace .pos-layout { grid-template-columns:minmax(0,1fr) minmax(350px,.85fr); }
+    .workspace .bento-dashboard .stat-value strong { font-size:28px; }
+    .workspace .bento-dashboard .stat-label { font-size:12px; }
+  }
+  @media(max-width:1080px) {
+    .workspace .bento-dashboard .analytics.lower { grid-template-columns:minmax(0,1fr); }
+    .workspace .bento-intro { grid-template-columns:minmax(0,1fr); }
+    .workspace .bento-shortcuts { grid-template-columns:repeat(4,minmax(0,1fr)); }
+    .workspace .pos-layout { grid-template-columns:minmax(0,1fr); }
+    .workspace .pos-layout .cart { position:static; }
+    .workspace .pos-catalog-list { max-height:440px; overflow:auto; }
+    .workspace .pos-layout .cart #lines { max-height:330px; }
+    .workspace .mobile-only { display:inline-flex; }
+  }
+  @media(max-width:940px) {
+    .workspace > aside { padding:0 14px; }
+    .workspace .brand { height:60px; padding:0 4px; }
+    .workspace #navigation { grid-template-columns:1fr; padding:4px 0 14px; }
+    .workspace #navigation .nav-group { margin-bottom:3px; }
+    .workspace #navigation .nav-group-links { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+    .workspace .account { padding:0; }
+    .workspace .sidebar-note { display:none; }
+    .workspace .topbar { height:60px; padding:0 16px; gap:8px; }
+    .workspace main { padding:20px 18px; }
+    .workspace .page-header { margin-bottom:18px; }
+    .workspace #notification-panel { top:130px; }
+  }
+  @media(max-width:740px) {
+    .workspace { --gap:14px; }
+    .workspace h1 { font-size:25px; }
+    .workspace .page-header > .actions { width:100%; }
+    .workspace .page-header > div:first-child { flex-basis:100%; }
+    .workspace .desktop-tool { width:40px; padding:0; }
+    .workspace .desktop-tool > .desktop-tool-label { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; }
+    .workspace .finder { width:auto; flex:1; min-width:0; }
+    .workspace main section:not(.paper):not(.draft) { padding:18px; }
+    .workspace .bento-intro > section { padding:20px!important; }
+    .workspace .bento-dashboard .analytics { grid-template-columns:minmax(0,1fr); }
+    .workspace .bento-shortcuts { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    .workspace .bento-dashboard .metrics > a { padding:16px; }
+    .workspace .bento-dashboard .stat-label { align-items:flex-start; }
+    .workspace .bento-dashboard .metrics small { font-size:12px; }
+    .workspace .bento-dashboard .stat-value strong { font-size:29px; }
+    .workspace .bento-dashboard .stat-value em { display:block; margin-top:3px; }
+    .workspace .bento-dashboard .lower .sales-table :is(th,td) { font-size:12px; padding:12px 8px; }
+    .workspace .kpi { padding:16px; }
+    .workspace .kpi-top { font-size:12px; }
+    .workspace .kpi-value { font-size:27px; }
+    .workspace input:not([type=checkbox]):not([type=radio]), .workspace select, .workspace textarea { font-size:16px; }
+    .workspace .ops-scan-tools button { flex:1 1 120px; }
+    .workspace .pos-catalog-list { max-height:430px; }
+    .workspace .pos-layout .cart { margin-top:2px; }
+    .workspace .pos-products .section-heading { flex-wrap:wrap; }
+    .workspace .ops-permissions { grid-template-columns:1fr; }
+    .workspace .ops-permissions fieldset { padding:14px; }
+    .workspace dialog { padding:20px; }
+    .workspace .workspace-footer { flex-wrap:wrap; font-size:11px; }
+  }
+  @media(max-width:560px) {
+    .workspace .local { display:none; }
+    .workspace .topbar { gap:6px; padding-inline:13px; }
+    .workspace .finder { padding:0 9px; font-size:12px; }
+    .workspace .finder kbd { display:none; }
+    .workspace .ops-hero { padding:18px!important; }
+    .workspace .ops-hero h2 { font-size:22px; }
+  }
+  @media(max-width:380px) {
+    .workspace main { padding-inline:12px; }
+    .workspace .bento-dashboard .metrics > a { padding:13px; }
+    .workspace .bento-dashboard .stat-label i { display:none; }
+    .workspace .bento-dashboard .stat-value strong { font-size:26px; }
+    .workspace .bento-dashboard .metrics small { font-size:12px; }
+    .workspace .bento-shortcuts a { flex-direction:column; align-items:flex-start; }
+    .workspace .bento-shortcuts small { font-size:12px; }
+    .workspace #navigation .nav-group-links { grid-template-columns:1fr; }
+    .workspace .catalog-item .product-price { font-size:13px; }
+    .workspace .catalog-item { gap:8px; }
+  }
+  @media(prefers-reduced-motion:reduce) { .workspace * { scroll-behavior:auto!important; } }
+  @media(forced-colors:active) {
+    .workspace #navigation [aria-current=page] { outline:2px solid Highlight; outline-offset:-3px; }
+    .workspace :is(.kpi,.metrics > a,.density-choice,.btn,button,input,select,textarea) { border:1px solid ButtonText; }
+    .workspace .density-choice:has(input:checked) { outline:2px solid Highlight; }
+  }
+}

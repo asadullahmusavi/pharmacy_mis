@@ -16,36 +16,11 @@
     $shortcuts=[
         ['/inventory','Inventory','Browse medicines','boxes','inventory.view'],
         ['/purchases','Purchases','Supplier invoices','truck','purchases.view'],
-        ['/stock','Batch register','Review lots & expiry','package-plus','stock.view'],
-        ['/sales','Sales reports','Review your bills','receipt-text','sales.view'],
+        ['/stock','Batch register','Lots & expiry','package-plus','stock.view'],
+        ['/sales','Sales reports','Review receipts','receipt-text','sales.view'],
     ];
 @endphp
 <div class="bento-dashboard">
-<div class="bento-intro">
-<section class="bento-welcome" aria-labelledby="workspace-intro-title">
-    <div class="eyebrow">YOUR DAILY WORKSPACE</div>
-    <h2 id="workspace-intro-title">Your pharmacy, at a glance.</h2>
-    <p>Keep sales moving, review your stock, and give upcoming expiries the attention they need.</p>
-    <div class="actions">
-        @if(auth()->user()->allows('sales.create'))
-        <a class="btn" href="/pos"><x-icon name="plus"/>Open point of sale</a>
-        @endif
-        @if(auth()->user()->allows('inventory.view'))
-        <a class="bento-text-link" href="/inventory?filter=low">Review low stock<x-icon name="arrow-up-right"/></a>
-        @endif
-    </div>
-</section>
-<section class="bento-launchpad" aria-labelledby="quick-actions-title">
-    <div class="row"><h2 id="quick-actions-title">Quick access</h2><small>Everyday essentials</small></div>
-    <div class="bento-shortcuts">
-    @foreach($shortcuts as [$url,$label,$description,$icon,$permission])
-        @if(auth()->user()->allows($permission))
-        <a href="{{ $url }}"><i><x-icon :name="$icon"/></i><span><b>{{ $label }}</b><small>{{ $description }}</small></span></a>
-        @endif
-    @endforeach
-    </div>
-</section>
-</div>
 <div class="metrics" role="group" aria-label="Today's pharmacy summary">
 @foreach($cards as $index=>[$label,$icon,$value,$past,$href,$trend])
 <a href="{{ $href }}">
@@ -72,6 +47,25 @@ No {{ $index?'bills':'sales' }} yesterday
 </small>
 </a>
 @endforeach
+</div>
+<div class="bento-intro">
+<section class="bento-welcome" aria-labelledby="workspace-intro-title">
+    <div class="eyebrow">NEXT ACTION</div>
+    <h2 id="workspace-intro-title">Sales, stock and follow-up.</h2>
+    <p>Start a sale or review stock that needs attention.</p>
+    <div class="actions">
+        @if(auth()->user()->allows('sales.create'))<a class="btn" href="/pos"><x-icon name="plus"/>Open point of sale</a>@endif
+        @if(auth()->user()->allows('inventory.view'))<a class="bento-text-link" href="/inventory?filter=low">Review low stock<x-icon name="arrow-up-right"/></a>@endif
+    </div>
+</section>
+<section class="bento-launchpad" aria-labelledby="quick-actions-title">
+    <div class="row"><h2 id="quick-actions-title">Quick access</h2><small>Everyday tasks</small></div>
+    <div class="bento-shortcuts">
+    @foreach($shortcuts as [$url,$label,$description,$icon,$permission])
+        @if(auth()->user()->allows($permission))<a href="{{ $url }}"><i><x-icon :name="$icon"/></i><span><b>{{ $label }}</b><small>{{ $description }}</small></span></a>@endif
+    @endforeach
+    </div>
+</section>
 </div>
 <div class="analytics">
 <section class="trend" aria-labelledby="sales-overview-title">

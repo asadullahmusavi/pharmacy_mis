@@ -61,6 +61,8 @@ jobs:
           grep -F 'PASS inventory/sales browser suite complete:' ui-artifacts/inventory-sales.log
           node tests/operations.cjs 2>&1 | tee ui-artifacts/operations.log
           grep -F 'PASS pharmacy operations browser complete:' ui-artifacts/operations.log
+          node tests/desktop-hci.cjs 2>&1 | tee ui-artifacts/desktop-hci.log
+          grep -F 'PASS desktop HCI browser complete:' ui-artifacts/desktop-hci.log
       - name: Preserve application diagnostics
         if: always()
         run: |
