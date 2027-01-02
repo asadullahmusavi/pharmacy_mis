@@ -59,6 +59,11 @@ jobs:
           grep -F 'PASS bento browser suite complete:' ui-artifacts/bento.log
           node tests/inventory-sales.cjs 2>&1 | tee ui-artifacts/inventory-sales.log
           grep -F 'PASS inventory/sales browser suite complete:' ui-artifacts/inventory-sales.log
+      - name: Preserve application diagnostics
+        if: always()
+        run: |
+          mkdir -p ui-artifacts
+          if [ -f storage/logs/laravel.log ]; then cp storage/logs/laravel.log ui-artifacts/laravel.log; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:

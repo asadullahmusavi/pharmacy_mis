@@ -3,7 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Services\{Catalog,Checkout,SalesChart};
-use Carbon\CarbonImmutable;
+use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -41,7 +42,7 @@ class SalesController
         $to = $data['to'] ?? today()->toDateString();
         $term = trim($data['q'] ?? '');
         if ($from > $to) \App\Services\Erp::reject('The start date must not follow the end date.');
-        $until = CarbonImmutable::parse($to, config('app.timezone'))->addDay()->startOfDay();
+        $until = (new DateTimeImmutable($to, new DateTimeZone(config('app.timezone'))))->modify('+1 day')->format('Y-m-d H:i:s');
         $query = $this->sales()->where('sold', '>=', $from.' 00:00:00')->where('sold', '<', $until);
         if ($term !== '') {
             // Literal wildcard escaping; values remain bound, not interpolated into SQL.

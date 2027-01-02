@@ -2,7 +2,8 @@
 
 namespace App\Services;
 
-use Carbon\CarbonImmutable;
+use DateTimeImmutable;
+use DateTimeZone;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -13,8 +14,9 @@ final class InventoryPlanning
     {
         if ($products->isEmpty()) return collect();
         $ids = $products->pluck('id')->all();
-        $today = CarbonImmutable::today(config('app.timezone', 'Asia/Kabul'));
-        $start = $today->subDays(30);
+        $zone = new DateTimeZone(config('app.timezone', 'Asia/Kabul'));
+        $today = new DateTimeImmutable(today()->toDateString(), $zone);
+        $start = $today->modify('-30 days');
         $usage = DB::table('lines as l')->join('sales as s', 's.id', '=', 'l.sale_id')
             ->join('batches as b', 'b.id', '=', 'l.batch_id')->whereIn('b.product_id', $ids)
             ->where('s.sold', '>=', $start)->where('s.sold', '<', $today)
@@ -28,15 +30,15 @@ final class InventoryPlanning
         $lead = max(1, min(90, (int) config('inventory.lead_days', 7)));
         $review = max(1, min(90, (int) config('inventory.review_days', 7)));
 
-        return $products->map(function ($product) use ($today, $start, $usage, $firstReceipts, $batches, $lead, $review) {
+        return $products->map(function ($product) use ($today, $start, $zone, $usage, $firstReceipts, $batches, $lead, $review) {
             $days = $usage->get($product->id, collect())->pluck('qty', 'day');
             $observedFrom = isset($firstReceipts[$product->id])
-                ? CarbonImmutable::parse($firstReceipts[$product->id], $today->timezone)->startOfDay() : $start;
+                ? (new DateTimeImmutable($firstReceipts[$product->id], $zone))->setTime(0, 0) : $start;
             // Historical imported sales may predate the earliest retained receipt.
-            if ($days->isNotEmpty()) $observedFrom = $observedFrom->min(CarbonImmutable::parse($days->keys()->min(), $today->timezone));
-            $observedFrom = $observedFrom->max($start)->min($today);
+            if ($days->isNotEmpty()) $observedFrom = min($observedFrom, new DateTimeImmutable($days->keys()->min(), $zone));
+            $observedFrom = min(max($observedFrom, $start), $today);
             $daily = [];
-            for ($day = $observedFrom; $day->lt($today); $day = $day->addDay()) $daily[] = (int) ($days[$day->toDateString()] ?? 0);
+            for ($day = $observedFrom; $day < $today; $day = $day->modify('+1 day')) $daily[] = (int) ($days[$day->format('Y-m-d')] ?? 0);
             $lots = $batches->get($product->id, collect())->map(fn($b) => ['stock' => (int) $b->stock, 'expiry' => $b->expiry])->all();
             $stats = StockForecast::calculate($daily, $lots, (int) $product->minimum, $today, $lead, $review);
             // Do not mutate Catalog objects shared by other dashboard components.

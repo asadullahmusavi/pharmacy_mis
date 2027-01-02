@@ -18,6 +18,8 @@ const check = (condition,label) => {assert.ok(condition,label); checks++; consol
         await page.locator('[name=password]').fill('UI-test-only-2027!');
         await page.locator('.login button[type=submit]').click();
         await page.waitForURL(base + '/');
+        const overview=await page.goto(base+'/',{waitUntil:'networkidle'});
+        check(overview.status()===200 && await page.locator('.bento-dashboard').isVisible(),'authenticated overview renders without an error page');
         await page.goto(base + '/inventory?plan_status=all',{waitUntil:'networkidle'});
         check(await page.locator('#stock-planning').isVisible(),'authorized inventory planning is visible');
         await page.locator('[name=plan_status]').selectOption('expiry');

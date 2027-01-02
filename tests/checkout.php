@@ -60,5 +60,5 @@ verify(DB::table('prescriptions')->where('reference','TEST')->count()===1,'presc
 verify(Catalog::dispensed($sale)->first()->qty==2,'dispensed items consolidated across lots');
 $unit=Catalog::unitId('Box'); verify($unit===Catalog::unitId('Box'),'shared units');
 // Test the pure policy with coherent batch data rather than a non-existent product ID.
-$forecast=\App\Services\StockForecast::calculate(array_fill(0,30,0),[['stock'=>2,'expiry'=>today()->addDays(90)->toDateString()]],10,today()->toImmutable());
+$forecast=\App\Services\StockForecast::calculate(array_fill(0,30,0),[['stock'=>2,'expiry'=>today()->addDays(90)->toDateString()]],10,new DateTimeImmutable(today()->toDateString(),today()->getTimezone()));
 verify($forecast['suggested']===8 && $forecast['coverage']===null,'reorder floor without sales');

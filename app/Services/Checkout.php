@@ -28,7 +28,7 @@ class Checkout
             if (($recorded = $this->recordedSale($user, $data)) !== null) return $recorded;
             $total = 0; $cogs = 0; $lines = []; $prepared = [];
             $saleDay = today()->toDateString();
-            $usableFrom = \Carbon\CarbonImmutable::parse($saleDay)->addDay()->toDateString();
+            $usableFrom = (new \DateTimeImmutable($saleDay))->modify('+1 day')->format('Y-m-d');
             foreach (collect($data['items'])->sortBy('id', SORT_NUMERIC) as $item) {
                 $product = DB::table('products')->lockForUpdate()->find($item['id']);
                 if (!$product) Erp::reject('Unknown product.');
