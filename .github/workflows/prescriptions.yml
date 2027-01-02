@@ -57,6 +57,7 @@ jobs:
           curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:5000/login >/dev/null
           PLAYWRIGHT_MODULE="$RUNNER_TEMP/rx-tools/node_modules/playwright" node tests/prescriptions.cjs 2>&1 | tee prescription-artifacts/browser.log
           grep -F 'PASS prescription form browser suite complete:' prescription-artifacts/browser.log
+          php tests/check-example-pdfs.php | tee prescription-artifacts/pdf-checks.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
