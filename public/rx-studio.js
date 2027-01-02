@@ -3,9 +3,17 @@
     const form=document.getElementById('rx-template-form');
     if(!form) return;
     const frame=document.getElementById('rx-preview-frame'), state=document.getElementById('rx-preview-state'), error=document.getElementById('rx-preview-error');
+    const customFont=form.elements.custom_font;
+    function syncCustomFont(){
+        const enabled=[form.elements.title_font.value,form.elements.body_font.value].includes('custom');
+        // Keep a draft while switching fonts, but never submit it when it is not used.
+        customFont.disabled=!enabled;
+        customFont.required=enabled;
+    }
     let timer, controller, serial=0;
     const presets=JSON.parse(form.dataset.presets);
     async function preview(){
+        syncCustomFont();
         const run=++serial;
         controller?.abort(); controller=new AbortController();
         state.textContent='Updating…'; error.hidden=true;
@@ -26,11 +34,14 @@
         }catch(e){if(e.name!=='AbortError'){error.textContent=e.message;error.hidden=false;state.textContent='Needs attention';}}
     }
     const schedule=event=>{
+        if(['title_font','body_font'].includes(event.target.name)) syncCustomFont();
         if(['actor_password','identity_confirmed','is_default','is_active','name'].includes(event.target.name)) return;
         clearTimeout(timer); timer=setTimeout(preview,650);
     };
     form.addEventListener('input',schedule);
     form.addEventListener('change',schedule);
+    form.addEventListener('submit',syncCustomFont);
+    window.addEventListener('pageshow',syncCustomFont);
     form.elements.preset.addEventListener('change',()=>{
         const p=presets[form.elements.preset.value];
         ['accent','secondary','layout','sidebar'].forEach(key=>{form.elements[key].value=p[key];});

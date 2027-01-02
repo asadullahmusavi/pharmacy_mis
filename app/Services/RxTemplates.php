@@ -45,7 +45,7 @@ class RxTemplates
             'margin'=>'required|integer|between:8,16','sidebar_width'=>'required|integer|between:18,30',
             'watermark_opacity'=>'required|integer|between:0,12','watermark_logo'=>'required|boolean','show_logo'=>'required|boolean'];
         foreach(self::TEXT as $key=>$max) $rules[$key]='nullable|string|max:'.$max;
-        $rules['custom_font']=['nullable','string','max:60','regex:/^[\p{L}\p{N} _-]+$/u'];
+        $rules['custom_font']=['bail','nullable','string','max:60','regex:/^[\p{L}\p{N} _-]+$/u'];
         return $rules;
     }
     public static function validateDesign(array $input,array $base=[],?UploadedFile $logo=null,bool $remove=false): array
@@ -53,12 +53,20 @@ class RxTemplates
         $preset=is_string($input['preset']??null) && isset(self::PRESETS[$input['preset']]) ? $input['preset'] : 'classic';
         $defaults=self::preset($preset);
         $candidate=array_replace($defaults,array_intersect_key($base,$defaults),array_intersect_key($input,self::rules()));
-        $data=Validator::make($candidate,self::rules())->validate();
+        // A stale/autofilled optional value must not block a named font, even without JavaScript.
+        $usesCustom=in_array('custom',[$candidate['title_font'],$candidate['body_font']],true);
+        if(!$usesCustom) $candidate['custom_font']='';
+        elseif(is_string($candidate['custom_font'])) $candidate['custom_font']=trim($candidate['custom_font']);
+        $data=Validator::make($candidate,self::rules(),[
+            'custom_font.string'=>'Enter a single installed font family name, such as B Titr.',
+            'custom_font.max'=>'The installed font family name must be 60 characters or fewer.',
+            'custom_font.regex'=>'Enter an installed font family name, such as B Titr, not an email address. Use only letters, numbers, spaces, hyphens or underscores.',
+        ])->validate();
         foreach(self::TEXT as $key=>$max) $data[$key]=trim($data[$key]??'');
         foreach(['title_size','body_size','margin','sidebar_width','watermark_opacity'] as $key) $data[$key]=(int)$data[$key];
         foreach(['watermark_logo','show_logo'] as $key) $data[$key]=(bool)$data[$key];
-        if(in_array('custom',[$data['title_font'],$data['body_font']],true) && $data['custom_font']==='') {
-            throw ValidationException::withMessages(['custom_font'=>'Enter the exact name of a font installed on the printing computer.']);
+        if($usesCustom && $data['custom_font']==='') {
+            throw ValidationException::withMessages(['custom_font'=>'Enter the exact name of a font installed on the printing computer, or choose a listed heading and body font.']);
         }
         $data['schema']=1;
         $data['logo_data']=$remove ? null : ($base['logo_data']??null);

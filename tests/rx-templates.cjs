@@ -15,6 +15,10 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log('PASS '+label);checks++
  }
  async function ready(){await page.waitForSelector('body.rx-ready');check(await page.locator('[data-layout-error]').count()===0,'pagination ready without clipping warning');}
  async function shot(name){await page.screenshot({path:'rx-artifacts/'+name+'.png',fullPage:false});}
+ async function refreshPreview(){
+  const response=page.waitForResponse(r=>r.url()===base+'/prescription-templates/preview' && r.request().method()==='POST');
+  await page.getByRole('button',{name:'Refresh preview'}).click();return await response;
+ }
  try{
   await login();await page.goto(base+'/prescription-templates');
   check(await page.locator('.rx-preset-card').count()===5,'five built-in designs');await shot('template-library');
@@ -30,11 +34,39 @@ const check=(ok,label)=>{assert.ok(ok,label);console.log('PASS '+label);checks++
   const preview=page.frameLocator('#rx-preview-frame');
   await preview.locator('body.rx-ready').waitFor();
   check((await preview.locator('h1').allTextContents()).some(t=>t.includes('کلینیک')),'live preview renders Dari');
+  const customFont=form.locator('[name=custom_font]');
+  check(await customFont.isDisabled(),'custom font inactive for listed fonts');
+  check(await customFont.getAttribute('autocomplete')==='off','custom font opts out of unrelated autofill');
+  await form.locator('[name=title_font]').selectOption('custom');
+  check(await customFont.isEnabled() && await customFont.evaluate(el=>el.required),'heading custom font enables required family');
+  await customFont.fill('autofill@example.test');
+  check((await refreshPreview()).status()===422,'active custom font rejects an email');
+  await page.waitForFunction(()=>document.getElementById('rx-preview-error').textContent.includes('not an email address'));
+  await customFont.fill('B Titr');
+  check((await refreshPreview()).status()===200,'valid heading custom font previews');
+  await preview.locator('body[data-title-font="custom"].rx-ready').waitFor();
+  await form.locator('[name=body_font]').selectOption('custom');
+  await form.locator('[name=title_font]').selectOption('titr');
+  check(await customFont.isEnabled(),'body custom font keeps family enabled');
+  check(await customFont.inputValue()==='B Titr','switching slots preserves a custom font draft');
+  check((await refreshPreview()).status()===200,'valid body custom font previews');
+  await preview.locator('body[data-body-font="custom"].rx-ready').waitFor();
+  await form.locator('[name=body_font]').selectOption('titr');
+  check(await customFont.isDisabled() && !(await customFont.evaluate(el=>el.required)),'Titr selection disables optional family');
+  await customFont.evaluate(el=>{el.value='autofill@example.test';});
+  const namedPreview=await refreshPreview();
+  check(namedPreview.status()===200 && !namedPreview.request().postData().includes('name="custom_font"'),'unused autofill excluded from successful preview');
+  await preview.locator('body[data-title-font="titr"][data-body-font="titr"].rx-ready').waitFor();
+  check(await page.locator('#rx-preview-error').isHidden(),'preview recovers after switching away from invalid custom font');
+  await form.locator('[name=title_font]').selectOption('vazirmatn');await form.locator('[name=body_font]').selectOption('vazirmatn');
+  check((await refreshPreview()).status()===200,'standard preview restored before saving');
+  await preview.locator('body[data-title-font="vazirmatn"][data-body-font="vazirmatn"].rx-ready').waitFor();
   await shot('template-editor');
   await form.locator('[name=identity_confirmed]').check();
   await form.locator('[name=actor_password]').fill('UI-test-only-2027!');
   await form.getByRole('button',{name:'Save template',exact:true}).click();await page.waitForSelector('.success-notice');
   const templateId=page.url().match(/prescription-templates\/(\d+)/)[1];check(Boolean(templateId),'template saved');
+  check(await customFont.inputValue()==='' && await customFont.isDisabled(),'saved template does not retain unrelated autofill');
   await page.goto(base+'/prescription-templates/'+templateId+'/print');await ready();
   check(await page.locator('#rx-font-warning').isHidden(),'Vazirmatn loaded locally');
   await page.locator('.rx-sheet').screenshot({path:'rx-artifacts/classic-a4-preview.png'});

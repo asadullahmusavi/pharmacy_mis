@@ -18,6 +18,31 @@ rejects(fn()=>RxTemplates::save($manager,array_replace($input,['actor_password'=
 rejects(fn()=>RxTemplates::save($manager,array_replace($input,['accent'=>'not-a-colour'])),'invalid CSS colour rejected');
 rejects(fn()=>RxTemplates::save($manager,array_replace($input,['custom_font'=>'Font;Name','title_font'=>'custom'])),'unsupported font-name characters rejected');
 rejects(fn()=>RxTemplates::save($manager,array_replace($input,['paper'=>'a0'])),'unsupported paper size rejected');
+
+// Regression: a browser-autofilled email in an unused font field blocked preview AND save.
+$namedFonts=array_replace($input,['title_font'=>'titr','body_font'=>'titr','custom_font'=>'autofill@example.test','is_default'=>0]);
+$clean=RxTemplates::validateDesign($namedFonts);
+verify($clean['custom_font']==='' && $clean['title_font']==='titr' && $clean['body_font']==='titr','unused custom font ignored without changing selected fonts');
+$preview=app(RxTemplateController::class)->preview(asRequest($manager,'/prescription-templates/preview',$namedFonts,'POST'));
+verify($preview->getStatusCode()===200 && str_contains($preview->getContent(),'data-title-font="titr"') && !str_contains($preview->getContent(),'autofill@example.test'),'preview accepts named fonts with an autofilled email');
+$fontId=RxTemplates::save($manager,$namedFonts);
+verify(RxTemplates::design(RxTemplates::find($fontId))['custom_font']==='','saving named fonts discards unused autofill');
+foreach(['title_font','body_font'] as $slot) {
+    $custom=array_replace($input,[$slot=>'custom','custom_font'=>'  B Titr  ']);
+    verify(RxTemplates::validateDesign($custom)['custom_font']==='B Titr','valid custom font trimmed for '.$slot);
+    verify(RxTemplates::validateDesign(array_replace($custom,['custom_font'=>'فونت نمونه']))['custom_font']==='فونت نمونه','Unicode font name accepted for '.$slot);
+    foreach(['',null,'   ','autofill@example.test','Font;Name',str_repeat('A',61),['B Titr']] as $badFont) {
+        rejects(fn()=>RxTemplates::validateDesign(array_replace($custom,['custom_font'=>$badFont])),'invalid active custom font rejected for '.$slot);
+    }
+}
+$customBase=RxTemplates::validateDesign(array_replace($input,['title_font'=>'custom','custom_font'=>'B Titr']));
+verify(RxTemplates::validateDesign(['title_font'=>'titr','body_font'=>'titr'],$customBase)['custom_font']==='','switching saved custom design to named fonts clears unused family');
+verify(RxTemplates::validateDesign(['body_font'=>'custom'],$customBase)['custom_font']==='B Titr','saved custom family retained while it is still selected');
+rejects(fn()=>RxTemplates::validateDesign(array_replace($namedFonts,['title_font'=>'unknown'])),'unknown font selection remains invalid');
+$customId=RxTemplates::save($manager,array_replace($namedFonts,['title_font'=>'custom','custom_font'=>'B Titr']));
+RxTemplates::save($manager,array_replace($namedFonts,['version'=>1]),$customId);
+verify(RxTemplates::design(RxTemplates::find($customId))['custom_font']==='','editing a saved custom template to Titr ignores stale autofill');
+
 $id=RxTemplates::save($manager,$input);
 verify((bool)RxTemplates::find($id)->is_default,'template default saved');
 $other=RxTemplates::save($manager,array_replace($input,['name'=>'Second pad']));

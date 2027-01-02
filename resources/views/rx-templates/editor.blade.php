@@ -1,8 +1,9 @@
 @extends('layout',['title'=>$template?'Edit prescription template':'Create prescription template'])
 @section('content')
-<link rel="stylesheet" href="/rx-studio.css?v=1"><script defer src="/rx-studio.js?v=1"></script>
+<link rel="stylesheet" href="/rx-studio.css?v=1"><script defer src="/rx-studio.js?v=2"></script>
 @php
 $values=array_replace($design,collect(old())->only(array_keys($design))->all());
+$usesCustom=in_array('custom',[$values['title_font'],$values['body_font']],true);
 @endphp
 <div class="quick-links"><a href="/prescription-templates">← Template library</a><a href="#template-help">How to use / رهنمای استفاده</a>@if($template && $template->is_active && auth()->user()->allows('documents.print'))<a href="/prescription-templates/{{ $template->id }}/print">Print saved blank pad</a>@endif</div>
 <div class="rx-studio-grid">
@@ -36,7 +37,8 @@ $values=array_replace($design,collect(old())->only(array_keys($design))->all());
 <label>Heading size (pt)<input type="number" name="title_size" min="16" max="32" value="{{ $values['title_size'] }}" required></label><label>Body size (pt)<input type="number" name="body_size" min="9" max="14" value="{{ $values['body_size'] }}" required></label>
 <label>Primary colour<input type="color" name="accent" value="{{ $values['accent'] }}"></label><label>Secondary colour<input type="color" name="secondary" value="{{ $values['secondary'] }}"></label>
 </div>
-<label>Other installed font family<input name="custom_font" maxlength="60" value="{{ $values['custom_font'] }}" placeholder="Exact installed family name"></label>
+<label>Other installed font family<input type="text" name="custom_font" maxlength="60" value="{{ $usesCustom?$values['custom_font']:'' }}" placeholder="e.g. B Titr" autocomplete="off" spellcheck="false" aria-describedby="rx-custom-font-help"></label>
+<p class="helper" id="rx-custom-font-help">Only used when the heading or body font is “Another installed font”. Enter a font family name, not an email address. For Titr / B Titr, leave this field empty.</p>
 <p class="helper">Vazirmatn: {{ $fontStatus['vazirmatn']?'installed on this server':'not installed on this server — run php artisan rx:fonts' }}. Titr/B Titr, Nazanin, Mitra, Amiri and other local fonts must be installed on the printing PC. The preview reports unavailable fonts; a substituted font is not an exact match.</p>
 </details>
 <details class="rx-editor-group"><summary>4. Logo & watermark / نشان</summary>
