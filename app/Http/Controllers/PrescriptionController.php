@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Services\{Catalog,PrintProfile,RxTemplates};
 use Illuminate\Http\Request;
+use Illuminate\Support\{MessageBag,ViewErrorBag};
 use Illuminate\Support\Facades\{Crypt,DB};
+use Illuminate\Validation\{Rule,ValidationException};
 
 class PrescriptionController
 {
@@ -48,19 +50,54 @@ class PrescriptionController
                 'profile'=>PrintProfile::resolve($rx->print_profile),'legacy'=>$rx->print_profile===null,'format'=>'a4',
             ])->header('Cache-Control','private, no-store');
         }
-        return response()->view('prescription',compact('rx','items','clinical')+['templates'=>RxTemplates::available()])->header('Cache-Control','private, no-store');
+        if(!$rx->verified_at) return $this->form($rx,$items);
+        return response()->view('prescription',compact('rx','items','clinical')+['templates'=>RxTemplates::available()])
+            ->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
     }
+
+    /** Redisplay only this response, never flash patient or clinical data into a session. */
+    private function form(object $rx,$items,?array $input=null,?MessageBag $messages=null)
+    {
+        $templates=RxTemplates::available();
+        $suggestedCode='PAT-RX-'.str_pad($rx->id,6,'0',STR_PAD_LEFT);
+        $formInput=$input ?? ['patient_code'=>$suggestedCode,'template_id'=>$templates->firstWhere('is_default',true)->id ?? ''];
+        $rxErrors=$messages ?? new MessageBag();
+        return response()->view('prescription',compact('rx','items','templates','suggestedCode','formInput','rxErrors')+[
+            'clinical'=>[], 'errors'=>new ViewErrorBag(),
+        ],$rxErrors->any()?422:200)->header('Cache-Control','private, no-store')->header('Referrer-Policy','no-referrer');
+    }
+
+    private function invalid(Request $request,object $rx,$items,MessageBag $messages)
+    {
+        if($request->expectsJson()) {
+            return response()->json(['message'=>'Review the highlighted fields. Your entries have not been cleared.',
+                'errors'=>$messages->messages()],422)->header('Cache-Control','private, no-store');
+        }
+        // Bound and type-check untrusted redisplay values, including malformed nested arrays.
+        $text=static fn($value)=>is_string($value)?mb_substr($value,0,10000):'';
+        $input=[];
+        foreach(['patient_code','prescriber','issued'] as $key) $input[$key]=$text($request->input($key));
+        $template=$request->input('template_id');
+        $input['template_id']=is_scalar($template)?substr((string)$template,0,30):'';
+        foreach($items as $item) $input['directions'][$item->id]=$text($request->input('directions.'.$item->id));
+        foreach(['patient_name','age','sex','bp','pulse','respiration','temperature','weight','diagnosis','notes'] as $key) {
+            $input['clinical'][$key]=$text($request->input('clinical.'.$key));
+        }
+        // The confirmation must be checked again after correcting an invalid submission.
+        return $this->form($rx,$items,$input,$messages);
+    }
+
     public function verify(Request $request,int $id)
     {
         $rx=$this->records()->where('r.id',$id)->first();
         abort_unless($rx,404);
-        abort_if($rx->verified_at,409,'This copy has already been verified.');
+        abort_if($rx->verified_at,409,'This copy is already saved and locked. Open the saved copy; do not submit it again.');
         $items=Catalog::dispensed($rx->sale_id);
         $validator=validator($request->all(),[
-            'patient_code'=>'required|string|max:60','prescriber'=>'required|string|max:120',
-            'issued'=>'required|date_format:Y-m-d|before_or_equal:'.substr($rx->sold,0,10),
-            'directions'=>'required|array|max:100','directions.*'=>'nullable|string|max:1000','confirmed'=>'accepted',
-            'template_id'=>'nullable|integer|exists:prescription_templates,id',
+            'patient_code'=>'bail|required|string|max:60','prescriber'=>'bail|required|string|max:120',
+            'issued'=>'bail|required|date_format:Y-m-d|before_or_equal:'.substr($rx->sold,0,10),
+            'directions'=>'nullable|array|max:100','directions.*'=>'bail|nullable|string|max:1000','confirmed'=>'accepted',
+            'template_id'=>['bail','nullable','integer',Rule::exists('prescription_templates','id')->where('is_active',true)],
             'clinical'=>'nullable|array:patient_name,age,sex,bp,pulse,respiration,temperature,weight,diagnosis,notes',
             'clinical.patient_name'=>'nullable|string|max:100','clinical.age'=>'nullable|string|max:20',
             'clinical.sex'=>'nullable|in:Female,Male,Other,Not recorded',
@@ -68,30 +105,63 @@ class PrescriptionController
             'clinical.respiration'=>'nullable|string|max:30','clinical.temperature'=>'nullable|string|max:30',
             'clinical.weight'=>'nullable|string|max:30','clinical.diagnosis'=>'nullable|string|max:500',
             'clinical.notes'=>'nullable|string|max:2000',
+        ],[
+            'patient_code.required'=>'Keep the suggested patient / visit code, or enter the existing code from your patient register.',
+            'prescriber.required'=>'Enter the doctor / prescriber name exactly as written on the original prescription.',
+            'issued.required'=>'Choose the issue date written on the original prescription. Do not guess the date.',
+            'issued.date_format'=>'Enter a valid original issue date using the date picker.',
+            'issued.before_or_equal'=>'The original issue date cannot be later than the sale date ('.substr($rx->sold,0,10).').',
+            'confirmed.accepted'=>'Check the confirmation box after comparing all details with the original prescription.',
+            'template_id.exists'=>'This print design is no longer available. Select an active design or the standard layout.',
+            'directions.*.max'=>'Keep each medicine’s original directions within 1,000 characters. Do not shorten clinical instructions to bypass this limit.',
+            'directions.*.string'=>'Enter the original directions as text, not a list or file.',
+        ],[
+            'patient_code'=>'patient / visit code','prescriber'=>'prescriber name','issued'=>'original issue date',
+            'template_id'=>'print design','clinical.patient_name'=>'patient name','clinical.age'=>'age',
+            'clinical.sex'=>'sex','clinical.bp'=>'blood pressure','clinical.pulse'=>'pulse',
+            'clinical.respiration'=>'respiration','clinical.temperature'=>'temperature','clinical.weight'=>'weight',
+            'clinical.diagnosis'=>'diagnosis','clinical.notes'=>'original notes',
         ]);
-        // No clinical fields are flashed back into the session on a failed verification.
-        if($validator->fails()) return back()->withErrors($validator);
-        $data=$validator->validated();
-        $directions=array_filter($data['directions'],fn($v)=>filled($v));
-        if(!$directions || array_diff(array_keys($directions),$items->keys()->all())) {
-            return back()->withErrors(['directions'=>'Copy the original directions for at least one dispensed item.']);
-        }
-        $clinical=array_filter($data['clinical']??[],fn($v)=>filled($v));
-        if($clinical && empty($data['template_id'])) {
-            return back()->withErrors(['template_id'=>'Choose a designed template to include the optional clinical record on the printed copy.']);
-        }
-        DB::transaction(function() use($data,$id,$directions,$clinical) {
-            $snapshot=RxTemplates::snapshot(empty($data['template_id'])?null:(int)$data['template_id']);
-            $saved=DB::table('prescriptions')->where('id',$id)->whereNull('verified_at')->update([
-                'patient_code'=>Crypt::encryptString($data['patient_code']), 'prescriber'=>Crypt::encryptString($data['prescriber']),
-                'issued'=>$data['issued'],'verified_by'=>auth()->id(),'verified_at'=>now(), 'template_snapshot'=>$snapshot,
-                'clinical_record'=>$clinical ? Crypt::encryptString(json_encode($clinical,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)) : null,
-            ]);
-            abort_unless($saved,409,'This copy has already been verified.');
-            foreach($directions as $product=>$text) {
-                DB::table('prescription_items')->insert(['prescription_id'=>$id,'product_id'=>$product,'directions'=>Crypt::encryptString($text)]);
+        // Collect cross-field problems together, rather than clearing the form after each one.
+        $validator->after(function($validator) use($request,$items) {
+            $directions=$request->input('directions',[]);
+            if($items->isEmpty()) {
+                $validator->errors()->add('directions','No dispensed medicines are linked to this sale. Check the sale before preparing a copy.');
+            } elseif(is_array($directions) || $directions===null) {
+                $directions=$directions ?? [];
+                $entered=array_filter($directions,fn($v)=>is_string($v) && trim($v)!=='');
+                if(!$entered) $validator->errors()->add('directions','In step 2, copy the exact original directions for at least one medicine. Blank medicines are not included on the copy.');
+                if(array_diff(array_keys($directions),$items->keys()->all())) {
+                    $validator->errors()->add('directions','One medicine does not belong to this sale. Open the prescription again and use only the listed medicines.');
+                }
+            }
+            $clinical=$request->input('clinical',[]);
+            if(is_array($clinical) && array_filter($clinical,fn($v)=>is_string($v) && trim($v)!=='') && blank($request->input('template_id'))) {
+                $validator->errors()->add('template_id','You entered optional patient / clinical details. Choose a designed print template in step 3 so those details appear on the copy, or clear the optional fields.');
             }
         });
-        return redirect('/prescriptions/'.$id);
+        if($validator->fails()) return $this->invalid($request,$rx,$items,$validator->errors());
+        $data=$validator->validated();
+        $directions=array_filter($data['directions'],fn($v)=>filled($v));
+        $clinical=array_filter($data['clinical']??[],fn($v)=>filled($v));
+        try {
+            DB::transaction(function() use($data,$id,$directions,$clinical) {
+                $snapshot=RxTemplates::snapshot(empty($data['template_id'])?null:(int)$data['template_id']);
+                $saved=DB::table('prescriptions')->where('id',$id)->whereNull('verified_at')->update([
+                    'patient_code'=>Crypt::encryptString($data['patient_code']), 'prescriber'=>Crypt::encryptString($data['prescriber']),
+                    'issued'=>$data['issued'],'verified_by'=>auth()->id(),'verified_at'=>now(), 'template_snapshot'=>$snapshot,
+                    'clinical_record'=>$clinical ? Crypt::encryptString(json_encode($clinical,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR)) : null,
+                ]);
+                abort_unless($saved,409,'This copy is already saved and locked. Open the saved copy; do not submit it again.');
+                foreach($directions as $product=>$text) {
+                    DB::table('prescription_items')->insert(['prescription_id'=>$id,'product_id'=>$product,'directions'=>Crypt::encryptString($text)]);
+                }
+            });
+        } catch(ValidationException $error) {
+            // A template can be archived between validation and snapshotting. Never flash PHI.
+            return $this->invalid($request,$rx,$items,new MessageBag($error->errors()));
+        }
+        if($request->expectsJson()) return response()->json(['redirect'=>'/prescriptions/'.$id])->header('Cache-Control','private, no-store');
+        return redirect('/prescriptions/'.$id)->with('status','Prescription copy saved and locked. You can now print it.');
     }
 }

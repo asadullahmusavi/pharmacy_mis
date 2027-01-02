@@ -1,0 +1,62 @@
+name: Prescription form verification
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pharmacy-prescriptions-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  prescription-form:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      APP_ENV: testing
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      APP_DEBUG: 'true'
+      SESSION_DRIVER: file
+      CACHE_STORE: array
+      DB_CONNECTION: sqlite
+      DB_DATABASE: /tmp/pharmacy-ui.sqlite
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: mbstring, dom, xml, fileinfo, gd, pdo_sqlite
+          coverage: none
+          tools: composer:v2
+      - name: Install test dependencies
+        run: |
+          composer install --no-interaction --prefer-dist --no-progress
+          npm install --prefix "$RUNNER_TEMP/rx-tools" --no-package-lock --no-save playwright@1.57.0
+          "$RUNNER_TEMP/rx-tools/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Validate PHP, JavaScript, integration and Blade views
+        run: |
+          mkdir -p prescription-artifacts
+          php -l app/Http/Controllers/PrescriptionController.php
+          node --check public/prescription-form.js
+          php tests/prescriptions.php 2>&1 | tee prescription-artifacts/integration.log
+          grep -Fx 'PASS prescription form integration suite complete' prescription-artifacts/integration.log
+          php artisan view:cache
+          find storage/framework/views -name '*.php' -print0 | xargs -0 -n1 php -l
+      - name: Exercise desktop, mobile and no-JavaScript form
+        run: |
+          php tests/ui-fixture.php
+          php artisan serve --no-reload --host=127.0.0.1 --port=5000 > prescription-artifacts/server.log 2>&1 &
+          PID=$!
+          trap 'kill "$PID" 2>/dev/null || true' EXIT
+          curl -fsS --retry 15 --retry-delay 1 --retry-connrefused http://127.0.0.1:5000/login >/dev/null
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/rx-tools/node_modules/playwright" node tests/prescriptions.cjs 2>&1 | tee prescription-artifacts/browser.log
+          grep -F 'PASS prescription form browser suite complete:' prescription-artifacts/browser.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: prescription-form-results
+          path: prescription-artifacts/
+          retention-days: 14
