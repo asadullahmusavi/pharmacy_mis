@@ -88,6 +88,10 @@ rejects(fn()=>EmployeeOperations::attendance($employee,'in'),'duplicate clock-in
 EmployeeOperations::attendance($employee,'out');
 rejects(fn()=>EmployeeOperations::attendance($employee,'out'),'duplicate clock-out rejected');
 verify(DB::table('employee_attendance')->where('user_id',$employee->id)->whereNotNull('clocked_out_at')->count()===1,'one completed attendance record');
+$terminatedInput=array_replace($staffData,['email'=>'terminated-ops@example.test','employee_code'=>'EMP-TERMINATED','is_active'=>0,'employment_status'=>'terminated','permission_role_id'=>null]);
+$terminated=Staff::save($manager,$terminatedInput);
+$legacyUpdate=$terminatedInput;unset($legacyUpdate['employment_status']);$legacyUpdate['is_active']=1;
+rejects(fn()=>Staff::save($manager,$legacyUpdate,$terminated->id),'legacy staff update cannot reactivate a terminated employee');
 EmployeeOperations::role($manager,array_replace($roleData,['is_active'=>0]),$template->id);$employee->refresh();
 verify(!$employee->allows('inventory.view'),'disabled template denies access');
 rejects(fn()=>Staff::save($manager,array_replace($staffData,['email'=>'other-ops@example.test','employee_code'=>'EMP-OTHER'])),'disabled template cannot be newly assigned');
@@ -98,4 +102,6 @@ foreach(['shelves','losses','recovery','roles','attendance'] as $method) {
     $r=\Illuminate\Http\Request::create('/'.$method);$r->setUserResolver(fn()=>$manager);
     verify(strlen($controller->$method($r)->render())>1000,'render operations screen '.$method);
 }
+$r=\Illuminate\Http\Request::create('/inventory/1/manage');$r->setUserResolver(fn()=>$manager);
+verify(strlen($controller->product($r,1)->render())>1000,'render drug details and lifecycle controls');
 echo "PASS pharmacy operations integration complete\n";

@@ -52,7 +52,7 @@ class Staff
                 $template=\App\Models\PermissionRole::lockForUpdate()->findOrFail($roleId);
                 if (!$template->is_active || $template->base_profile!==$data['profile'] || $data['profile']==='manager') Erp::reject('Choose an active permission template with the same base role. Managers cannot use restricted templates.');
             }
-            if (($data['employment_status']??'active')==='terminated' && $data['is_active']) Erp::reject('A terminated employee must have an inactive account.');
+            if (($data['employment_status']??$user->employment_status??'active')==='terminated' && $data['is_active']) Erp::reject('A terminated employee must have an inactive account.');
             $user->permission_role_id=$roleId;
             foreach (['employee_code','department','job_title','employment_started'] as $field) {
                 if (array_key_exists($field,$data)) $user->$field=$data[$field] ?: null;
