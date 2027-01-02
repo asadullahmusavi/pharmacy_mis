@@ -23,7 +23,8 @@ final class InventoryPlanning
         $firstReceipts = DB::table('batches')->whereIn('product_id', $ids)
             ->selectRaw('product_id, MIN(arrived) as first_receipt')->groupBy('product_id')->pluck('first_receipt', 'product_id');
         $batches = DB::table('batches')->whereIn('product_id', $ids)->where('stock', '>', 0)
-            ->select('product_id', 'stock', 'expiry')->get()->groupBy('product_id');
+            // SQLite can retain a timestamp in a DATE column (legacy/demo receipts).
+            ->selectRaw('product_id, stock, DATE(expiry) as expiry')->get()->groupBy('product_id');
         $lead = max(1, min(90, (int) config('inventory.lead_days', 7)));
         $review = max(1, min(90, (int) config('inventory.review_days', 7)));
 

@@ -28,6 +28,7 @@ class Checkout
             if (($recorded = $this->recordedSale($user, $data)) !== null) return $recorded;
             $total = 0; $cogs = 0; $lines = []; $prepared = [];
             $saleDay = today()->toDateString();
+            $usableFrom = \Carbon\CarbonImmutable::parse($saleDay)->addDay()->toDateString();
             foreach (collect($data['items'])->sortBy('id', SORT_NUMERIC) as $item) {
                 $product = DB::table('products')->lockForUpdate()->find($item['id']);
                 if (!$product) Erp::reject('Unknown product.');
@@ -35,7 +36,7 @@ class Checkout
                 if ($product->restricted && (!$user->allows('prescriptions.dispense') || trim($data['rx'] ?? '') === '')) Erp::reject('An authorized pharmacist or manager must verify the prescription and enter its reference.');
                 $qty = (int) $item['qty'];
                 $batches = DB::table('batches')->where('product_id', $product->id)->where('stock', '>', 0)
-                    ->where('expiry', '>', $saleDay)->orderBy('expiry')->orderBy('id')->lockForUpdate()->get();
+                    ->where('expiry', '>=', $usableFrom)->orderBy('expiry')->orderBy('id')->lockForUpdate()->get();
                 if ((int) $batches->sum('stock') < $qty) Erp::reject("Insufficient usable stock for $product->name. Review the quantity; no sale was posted.");
                 $total += $qty * (int) $product->price;
                 $prepared[] = [$product, $qty, $batches];

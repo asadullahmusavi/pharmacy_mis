@@ -30,9 +30,13 @@ Add staff with **php artisan staff:add cashier** or **php artisan staff:add mana
 
 Receive full supplier invoices in **Purchases**: product/lot, expiry, quantity, unit cost, per-line discount, freight, cash paid and due date. Invoice duplicates and overpayments are rejected. Stock entries retains a single-batch quick receipt, explicitly on supplier credit with 30-day terms. Use Purchases for custom terms and supplier payments.
 
-Scan a SKU and press Enter or select an item. Physically match the lots allocated by earliest expiry and check the receipt. Stock is blocked from the start of its expiry date in Kabul. Only managers can confirm restricted sales, with an opaque reference after manually verifying the original prescription. Collect cash and print the bill. New sales post weighted-average cost of sales; old sales retain their historical batch-cost margin.
+Scan a SKU and press Enter or select an item. Physically match the lots allocated by earliest expiry and check the receipt. Stock is blocked from the start of its expiry date in Kabul. Restricted sales require an authorized pharmacist or manager with dispensing permission and an opaque reference after manually verifying the original prescription. Collect cash and print the bill. New sales post weighted-average cost of sales; old sales retain their historical batch-cost margin.
 
-Use **Stock ledger** for physical/usable/book quantities, carrying values and movement history. Use **Stock entries → Withdraw** for expired, damaged or recalled stock and record a reason. Withdrawals post the stock-loss expense. A documented NRV write-down in Stock ledger reduces value without removing units. The existing reorder suggestion uses 30 completed days of demand and a 14-day target, with the minimum as a floor; review suggestions manually, especially for new products.
+Use **Stock ledger** for physical/usable/book quantities, carrying values and movement history. Use **Stock entries → Withdraw** for expired, damaged or recalled stock and record a reason. Withdrawals post the stock-loss expense. A documented NRV write-down in Stock ledger reduces value without removing units.
+
+**Inventory → Stock planning** adds permission-scoped reorder, expiry and no-movement views. Suggestions use up to 30 completed days, weighted recent demand, a capped variability buffer and estimated expiry losses. The manual minimum remains a floor. Supply/review assumptions default to 7 + 7 days and are configurable; review demand, supplier timing and shelf life before ordering. No purchase or write-off is created automatically. See **[docs/INVENTORY-SALES.md](docs/INVENTORY-SALES.md)** for formulas, permissions, configuration and limitations.
+
+The POS checks individual quoted prices and retains rejected quantities for explicit correction rather than silently reducing the basket. An identical retry of the same committed sale token by the same operator returns the recorded receipt without another deduction. A changed basket, payment or prescription reference cannot reuse that token. After a connection failure, check Sales reports before starting a different sale. Reports support receipt/product/SKU search, units sold, rounded average receipts and top products; totals include entire matching receipts and respect staff permissions.
 
 ## Finance and cutover
 
@@ -65,6 +69,8 @@ mysqldump -u root -p --single-transaction --result-file=D:\Backups\pharmacy-YYYY
 ```
 
 Run **php tests/erp-math.php** for dependency-free allocation tests and **php tests/erp.php** for checkout and ERP integration tests using in-memory SQLite. For MySQL, create an empty **pharmacy_mis_test**, then run **php tests/erp.php --mysql**; the guard rejects populated or differently named databases. Tests leave records only in that test database. Never use a live database for tests.
+
+Run **php tests/inventory-math.php** for forecast calculations and randomized invariants, and **php tests/inventory-sales.php** for isolated planning, retry, price and reporting regressions. The latter also accepts **--mysql**, but requires its own empty **pharmacy_mis_test** database. Do not run multiple database suites against the same populated test database.
 
 Run **php tests/workspace-quality.php** for isolated workspace/search regressions. The workspace quality workflow additionally runs browser session-recovery, save, mobile-width and no-JavaScript filter tests with fictional fixtures.
 

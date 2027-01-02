@@ -14,7 +14,7 @@ class Catalog
 
     public static function products()
     {
-        $stock = DB::table('batches')->where('expiry', '>', today()->toDateString())
+        $stock = DB::table('batches')->where('expiry', '>=', today()->addDay()->toDateString())
             ->selectRaw('product_id, sum(stock) as units')->groupBy('product_id');
         return DB::table('products')->join('units as u', 'u.id', '=', 'products.unit_id')
             ->leftJoinSub($stock, 'available', 'products.id', '=', 'available.product_id')

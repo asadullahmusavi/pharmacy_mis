@@ -42,9 +42,10 @@ $firstPlan=$plan->firstWhere('id',$pids[0]);
 verify($firstPlan->observed_days===3 && $firstPlan->sold_units===6 && $firstPlan->daily_demand===2.0,'new-product demand uses three completed days and excludes today');
 verify($firstPlan->stock===93,'planning stock uses the current batch balance');
 $batchId=DB::table('batches')->where('product_id',$pids[1])->value('id');
-DB::table('batches')->where('id',$batchId)->update(['expiry'=>today()->toDateString()]);
+DB::table('batches')->where('id',$batchId)->update(['expiry'=>today()]);
 $blocked=InventoryPlanning::forProducts($products)->firstWhere('id',$pids[1]);
 verify($blocked->stock===0 && $blocked->blocked===99 && $blocked->suggested>=5,'expiry-day stock appears separately and cannot cover demand');
+verify((int)Catalog::products()->firstWhere('id',$pids[1])->stock===0,'timestamp-formatted expiry day is excluded from the usable catalog');
 rejects(fn()=>$service->sell($manager,['token'=>(string)Str::uuid(),'items'=>[['id'=>$pids[1],'qty'=>1,'price'=>30]],'expected'=>30,'paid'=>30]),'expiry-day stock remains blocked at checkout');
 // Report data always uses the same visible receipt set.
 $reports=app(SalesController::class);
