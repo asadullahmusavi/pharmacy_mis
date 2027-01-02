@@ -12,8 +12,12 @@ class PrescriptionController
 {
     private function records()
     {
-        auth()->user()->requirePermission('prescriptions.manage');
-        return DB::table('prescriptions as r')->join('sales as s','s.id','=','r.sale_id')->select('r.*','s.sold','s.print_profile');
+        $user=auth()->user();
+        $user->requirePermission('prescriptions.manage');
+        $query=DB::table('prescriptions as r')->join('sales as s','s.id','=','r.sale_id')->select('r.*','s.sold','s.print_profile');
+        // Entry needs no administrator approval. Own-sale access must not expose other patients.
+        if(!$user->allows('prescriptions.all')) $query->where('s.user_id',$user->id);
+        return $query;
     }
     public function index()
     {

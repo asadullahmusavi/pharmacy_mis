@@ -17,7 +17,10 @@ class Access
         'purchases.view'=>'View supplier invoices', 'purchases.create'=>'Receive supplier invoices',
         'purchases.pay'=>'Pay supplier invoices', 'suppliers.view'=>'View suppliers', 'suppliers.manage'=>'Create suppliers',
         'finance.view'=>'View financial reports', 'finance.cash'=>'Record cash movements', 'finance.close'=>'Close reviewed periods',
-        'prescriptions.manage'=>'Verify and view dispensing copies', 'documents.print'=>'Open formatted print documents',
+        'prescriptions.manage'=>'Prepare, verify and view own-sale dispensing copies',
+        'prescriptions.all'=>'View and verify dispensing copies from all staff sales',
+        'prescriptions.dispense'=>'Authorize restricted-medicine sales',
+        'documents.print'=>'Open formatted print documents',
         'users.manage'=>'Manage staff and permissions', 'settings.manage'=>'Manage pharmacy print identity', 'audit.view'=>'View access audit log',
     ];
     public const ROLES = ['manager'=>'Manager', 'pharmacist'=>'Pharmacist', 'accountant'=>'Accountant', 'cashier'=>'Cashier'];
@@ -26,9 +29,12 @@ class Access
     {
         return match ($role) {
             'manager' => array_keys(self::LABELS),
-            'cashier' => ['sales.create','sales.view','inventory.view','documents.print'],
+            // Copying an existing prescription is not an administrative operation.
+            // Record-level scoping limits cashiers to prescriptions attached to their own sales.
+            'cashier' => ['sales.create','sales.view','inventory.view','prescriptions.manage','documents.print'],
             'pharmacist' => ['sales.create','sales.view','inventory.view','inventory.manage','stock.view','stock.withdraw',
-                'purchases.view','purchases.create','suppliers.view','suppliers.manage','prescriptions.manage','documents.print'],
+                'purchases.view','purchases.create','suppliers.view','suppliers.manage','prescriptions.manage',
+                'prescriptions.all','prescriptions.dispense','documents.print'],
             'accountant' => ['sales.view','sales.all','sales.profit','inventory.view','stock.view','stock.write_down',
                 'purchases.view','purchases.pay','suppliers.view','finance.view','finance.cash','documents.print'],
             default => [],
@@ -45,6 +51,7 @@ class Access
             'stock.write_down'=>['stock.view'], 'purchases.create'=>['purchases.view','inventory.view','suppliers.view'],
             'purchases.pay'=>['purchases.view'], 'suppliers.manage'=>['suppliers.view'],
             'finance.cash'=>['finance.view'], 'finance.close'=>['finance.view'], 'prescriptions.manage'=>['sales.view'],
+            'prescriptions.all'=>['prescriptions.manage'], 'prescriptions.dispense'=>['prescriptions.manage','sales.create'],
         ];
         if (! in_array($permission, $granted, true)) return false;
         foreach ($dependencies[$permission] ?? [] as $dependency) {

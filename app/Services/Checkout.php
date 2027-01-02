@@ -22,7 +22,8 @@ class Checkout
             foreach(collect($data['items'])->sortBy('id',SORT_NUMERIC) as $item) {
                 $product=DB::table('products')->lockForUpdate()->find($item['id']);
                 if(!$product) Erp::reject('Unknown product.');
-                if($product->restricted && (!$user->allows('prescriptions.manage') || trim($data['rx']??'')==='')) Erp::reject('An authorized pharmacist or manager must verify the prescription and enter its reference.');
+                // Transcribing a copy must never grant authority to sell restricted medicines.
+                if($product->restricted && (!$user->allows('prescriptions.dispense') || trim($data['rx']??'')==='')) Erp::reject('An authorized pharmacist or manager must verify the prescription and enter its reference.');
                 $remaining=(int)$item['qty'];
                 $batches=DB::table('batches')->where('product_id',$product->id)->where('stock','>',0)
                     ->where('expiry','>',today()->toDateString())->orderBy('expiry')->orderBy('id')->lockForUpdate()->get();
