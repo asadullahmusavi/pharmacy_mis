@@ -11,6 +11,9 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        shell: bash
     strategy:
       fail-fast: false
       matrix:
@@ -55,7 +58,10 @@ jobs:
           node --check public/erp.js
           php tests/erp-math.php
       - name: Database integration and regression tests
-        run: php tests/erp.php ${{ matrix.database == 'mysql' && '--mysql' || '' }} | tee erp-tests.log
+        run: |
+          set -euo pipefail
+          php tests/erp.php ${{ matrix.database == 'mysql' && '--mysql' || '' }} 2>&1 | tee erp-tests.log
+          grep -Fx 'PASS ERP integration suite complete' erp-tests.log
       - name: Compile views and inspect routes
         run: |
           php artisan view:cache
